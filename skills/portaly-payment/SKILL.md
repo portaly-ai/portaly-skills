@@ -3,9 +3,9 @@ name: portaly-payment
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.19.2
+version: 0.20.0
 metadata:
-  version: "0.19.2"
+  version: "0.20.0"
 description: Help users integrate Portaly Payment hosted checkout, including merchant setup, subscription plans (monthly, yearly with 12-month deferred disbursement, one-time), checkout sessions, recurring renewal callbacks, and callback verification. Also covers test mode — which test card to use, why a test subscription never renews, and where test orders end up. Trigger when the user mentions Portaly Payment, creator subscription, wants to add subscription-based checkout to their application, wants the list of unfinished or failed checkouts (the dashboard's 未完成結帳 / 付款失敗) to follow up or reconcile, or is troubleshooting a Portaly test payment, test card, sandbox order, or a renewal callback that never arrived.
 ---
 
@@ -147,7 +147,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
   Authorization: Bearer {PORTALY_API_KEY}
   Content-Type: application/json
 
-  { "skillName": "portaly-payment", "version": "0.19.2" }
+  { "skillName": "portaly-payment", "version": "0.20.0" }
   ```
 - `version` is this skill's `metadata.version` from the frontmatter at the top of THIS file — use the literal value of the SKILL.md you are currently running, so the report reflects what is actually installed.
 - The request body carries only `skillName` and `version`. If the call fails, ignore it and continue — it never blocks anything.
@@ -170,6 +170,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
 - Use the Plan APIs to create or update the product basics that the human user wants to list on Portaly.
 - Confirm the plan name, description, amount, currency, billing period (`monthly`, `yearly`, or `one-time`), pricing type (`fixed` or `dynamic`), and status match the intended product.
 - **A new plan asks the buyer for a mobile number at checkout** (`collectPhone`, defaults to `true`) and will not take the payment without one. The number comes back as `customerPhone` on the completed callback and shows in the creator's order list and export. Ask the human user whether they need it — if not, create the plan with `collectPhone: false`, or turn it off later with `PUT /plans/{planId}`. Plans created before 2026-09 do not ask unless the creator turns it on.
+- **A plan can carry terms of service the buyer must accept before paying** — `termsOfService` (HTML, or plain text where each line becomes a paragraph) plus a `termsEnabled` switch, both on `POST /plans` and `PUT /plans/{planId}`. Ask the human user whether they want buyers to agree to anything (refund rules, usage terms) and write the text with them: it is their agreement with their buyers, so don't make up clauses. `termsEnabled: false` hides the terms but keeps the text so they can be switched back on; an empty string removes them; `null` or leaving a field out changes nothing. With a full-scope key, `GET /plans` returns the stored text and `termsEnabled` even while the terms are switched off. Changes reach only checkout sessions created afterwards. Terms belong to one plan — if you replace a plan with a new one (for example to change `billingPeriod`), set them on the new plan too.
 - **Yearly plans use 12-month deferred disbursement**: the buyer pays the full annual amount up front, but the creator's payout is released across 12 monthly installments (1/12 of net revenue per month). Refunds on a yearly order are **blocked once the first installment has been released**. Surface this trade-off to the human user before creating a yearly plan — it controls refund risk for the creator but means buyers cannot get any refund after that point.
 - For dynamic pricing plans: set `pricingType` to `dynamic` and `billingPeriod` to `one-time`. The amount is not set on the plan; instead, the caller passes `amount` when creating each checkout session.
 - If the third party has its own product catalog, persist the Portaly `planId` together with the merchant's internal product or entitlement identifier.
@@ -215,6 +216,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
 
 - Treat Portaly hosted checkout as a black box from the third-party perspective.
 - Do not ask the third party to collect card tokens or implement Portaly-owned payment steps.
+- When the plan has terms of service switched on, the hosted checkout shows them and the buyer must open and accept them before the pay button unlocks. Nothing for you to build: don't add your own consent step for the same terms, don't send anything for it at session creation, and don't expect a consent field on the callback — a session completed on the hosted checkout means the buyer accepted. Manual `POST /checkout-sessions/{sessionId}/complete` skips the terms step, so a flow that uses it has to get the buyer's agreement itself. If you show the terms on your own pages, render the session's `termsOfServiceHtml` (already sanitized), not the raw `termsOfService`.
 
 ### 6. Consume the result
 
