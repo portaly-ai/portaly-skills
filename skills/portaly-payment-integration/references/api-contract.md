@@ -28,7 +28,7 @@ For anything about creating/editing plans, merchant branding, or discount codes,
   - each key has a fixed **scope** — this contract assumes `integration` scope. The authoritative scope is stored server-side against the key, not just the prefix.
   - mode is derived from the key; it is not passed per-request
   - **integration-scope keys are checkout-only.** They can read plans, create checkout sessions, query sessions/subscriptions/orders, and drive cancel/resume/portal-session. Calls to refund, manual checkout completion, plan, merchant config, or discount-code **write** endpoints return `403 KEY_SCOPE_FORBIDDEN` — see "Out of Scope" below.
-  - a key for a Payment product the merchant has **closed** returns `403 MERCHANT_INACTIVE` on every endpoint here except `GET /checkout-sessions/{sessionId}` and `POST /portal-sessions`, which keep working so a checkout started before the close can still be fulfilled and subscribers can still manage or cancel. Ask the merchant for a key from a product that is still open.
+  - a key for a Payment product the merchant has **closed** returns `403 MERCHANT_INACTIVE` on every endpoint here except the ones that wind down what was already sold: `GET /checkout-sessions/{sessionId}`, `GET /subscriptions`, `GET /subscriptions/{subscriptionId}`, `POST /subscriptions/{subscriptionId}/cancel`, `GET /orders`, `GET /orders/{orderId}` and `POST /portal-sessions` keep working, so a checkout started before the close can still be fulfilled and subscribers can still be looked up and canceled. Resuming a subscription is refused. To keep selling, ask the merchant for a key from a product that is still open.
 
 ## Read Subscription Plans
 
