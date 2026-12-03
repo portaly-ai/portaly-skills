@@ -164,7 +164,7 @@ Use this when the human user wants the Agent to create or maintain the product b
   - `status`: optional, `active` or `inactive`
   - `merchantPlanId`: optional merchant-side product id
   - `collectPhone`: optional boolean, **defaults to `true` on a new plan**. When on, the hosted checkout asks the buyer for a mobile number and refuses the payment without one; it comes back as `customerPhone` on the completed callback. Send `false` for a plan that should not ask.
-  - `termsOfService`: optional string, the merchant's terms of service for this plan — HTML or plain text. Sanitized on write with the same allowlist as `description`; at most 20,000 characters of text (tags are not counted, over the limit is a `400`). An empty string, or markup with no text in it such as `<p></p>`, means no terms. `null` is treated as not sent. When non-empty and `termsEnabled` is not `false`, the hosted checkout shows the terms and the buyer must tick agreement before paying.
+  - `termsOfService`: optional string, the merchant's terms of service for this plan — HTML, or plain text where each line becomes its own paragraph (line breaks inside HTML are not kept). Sanitized on write with the same allowlist as `description`; at most 20,000 characters of text (tags are not counted, over the limit is a `400`). An empty string, or markup with no text in it such as `<p></p>`, means no terms. `null` is treated as not sent. When non-empty and `termsEnabled` is not `false`, the hosted checkout shows the terms and the buyer must tick agreement before paying.
   - `termsEnabled`: optional boolean, **defaults to `true` on a new plan**. Whether the hosted checkout shows `termsOfService`. `false` keeps the text stored but skips the terms step. `null` is treated as not sent.
   - `externalInformationUrl`: optional object with `url` and `text` (both required when present)
 - Request body (fixed pricing):
@@ -592,7 +592,7 @@ Use this when the human user needs reconciliation or a status page.
   - `customer.phone` — the mobile number the buyer entered; empty until they submit, and empty when nothing was collected. Collected only when the plan's `collectPhone` is on
   - `collectPhone` — whether this checkout asks for a mobile number (copied from the plan when the session was created)
   - `termsOfService` — the terms copied from the plan when the session was created (merchant-authored HTML; empty string when this checkout has no terms step). Later edits to the plan do not change it
-  - `termsOfServiceHtml` — the same terms, sanitized by the server and safe to render as-is; prefer it if you display the terms. A session cannot reach `completed` without the buyer accepting them, so there is no separate consent flag
+  - `termsOfServiceHtml` — the same terms, sanitized by the server and safe to render as-is; prefer it if you display the terms. A session completed on the hosted checkout always has the buyer's acceptance, so there is no separate consent flag; manual completion skips the terms step (see Manual Completion)
   - `plan.{id, name, amount, currency, status}`
   - `expiresAt`
   - `createdAt`
@@ -760,6 +760,7 @@ What it does — and does not do:
 
 - It **only** sets the session to `completed` / `failed`, records the discount-code redemption (on `completed`), and sends `creator_subscription.checkout.completed` / `.failed` to `callbackUrl`.
 - It creates **no** subscription, payment record, order, or invoice. After it, `GET /subscriptions/{sessionId}` returns `404` and cancel / resume have nothing to act on; a monthly or yearly plan never renews; the payment never reaches the merchant's Portaly revenue, `GET /orders`, or payout; no e-invoice is issued.
+- It skips the hosted checkout's terms-of-service step: the buyer never sees or accepts the plan's terms, so if the plan has terms, getting the buyer's agreement is up to your flow.
 - The `checkout.completed` it sends looks the same as a hosted one, so a receiver that treats that event as "subscription exists" will be wrong for manually completed sessions. Track which sessions you completed this way.
 - Never use it to "finish" a hosted checkout that looks stuck — the buyer's payment may still be in flight. Poll `GET /checkout-sessions/{sessionId}` instead.
 
