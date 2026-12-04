@@ -225,11 +225,11 @@ Wrap the attribute in single quotes; write a single quote inside the JSON as `&#
 
 | `kind` | Fields |
 |---|---|
-| `offer` | A product or support card. `source` (`product` / `sponsor`) and `itemId` come from `listEmailOffers`. Portaly fills in the link, price, original price, currency, rating, and sales count from the product as it is now — you cannot set them. Optional: `title` (up to 120 characters, defaults to the product name), `description` (up to 200), `cta` (button text, up to 12; defaults to 「立即購買」 / 「支持我」), `imageUrl` (a cover for this email only, `https://`; `""` for no cover), `align` (`center` by default, `left`, `right`), `width` (`full` by default, `medium` 400px, `small` 300px), `show` (`price`, `rating`, `sales`, `description`, `cta`, each `true` / `false`; all shown by default, and a product with no reviews or no sales shows none anyway), `order` (the order of those five; the name and cover stay on top). |
+| `offer` | A product or support card. `source` (`product` / `sponsor`) and `itemId` come from `listEmailOffers`. Portaly fills in the link, price, original price, currency, rating, and sales count from the product as it is when you write the block — you cannot set them. Optional: `title` (up to 120 characters, defaults to the product name), `description` (up to 200), `cta` (button text, up to 12; defaults to 「立即購買」 / 「支持我」), `imageUrl` (a cover for this email only, `https://`; `""` for no cover), `align` (`center` by default, `left`, `right`), `width` (`full` by default, `medium` 400px, `small` 300px), `show` (an object with `price`, `rating`, `sales`, `description`, and `cta`, each `true` / `false`; all shown by default, and rating or sales never show for a product with no reviews or no sales), `order` (an array of those five names; the name and cover stay on top). |
 | `button` | `label` (up to 12 characters), `url` (`https://`), optional `align` (`center`, `left`, `right`). |
 | `callout` | `title` (up to 80 characters) and/or `text` (up to 600, `\n` for a line break); optional `bg` and `color` as `#RRGGBB` (light green with black text by default). |
 | `divider` | No fields. |
-| `social` | `links`: up to 20 `{"platform", "url"}` pairs. `platform` is one of `applePodcasts`, `behance`, `discord`, `dribbble`, `email`, `facebook`, `github`, `instagram`, `line`, `lineAt`, `linkedIn`, `medium`, `patreon`, `pinterest`, `soundcloud`, `spotify`, `substack`, `telegram`, `threads`, `tiktok`, `twitch`, `twitter`, `vimeo`, `website`, `whatsapp`, `youtube`; `url` is `https://` or `mailto:`. Ask the creator for their accounts — do not guess. It appears where you put it; the signature comes after the whole body, so a social block sits above it. One at the end is usually enough. |
+| `social` | `links`: up to 20 `{"platform", "url"}` pairs. `platform` is one of `applePodcasts`, `behance`, `discord`, `dribbble`, `email`, `facebook`, `github`, `instagram`, `line`, `lineAt`, `linkedIn`, `medium`, `patreon`, `pinterest`, `soundcloud`, `spotify`, `substack`, `telegram`, `threads`, `tiktok`, `twitch`, `twitter`, `vimeo`, `website`, `whatsapp`, `youtube`; `url` is `https://` or `mailto:`. A link with any other platform is left out without an error. Ask the creator for their accounts — do not guess. It appears where you put it; the signature comes after the whole body, so a social block sits above it. One at the end is usually enough. |
 
 - Call `listEmailOffers` before writing an `offer` block. It lists the creator's products that are on sale
   and not sold out (`source: "product"`) and their support page (`source: "sponsor"`, at most one) —
@@ -238,7 +238,11 @@ Wrap the attribute in single quotes; write a single quote inside the JSON as `&#
   original price; `currency` is `TWD` or `USD`; `rating` is the average star rating (`null` if reviews are
   off); `sold` is how many were sold. An empty list means there is nothing to feature: ask the creator to
   add a product in the admin first. If your text mentions a price too, use the one `listEmailOffers`
-  returned — the card always shows the current price.
+  returned.
+- A card keeps the price, rating, and sales count from when you wrote it; they are not updated when the
+  newsletter is sent. If the product changed since (a sale ended, a new price), replace that card with a
+  new `data-block` so the card and your text match what buyers will pay.
+- Text over a limit is cut short, not refused.
 - Once written, each block is stored as `<div data-card="…"></div>`, the editor's format. When you rewrite
   `html`, keep every `data-card` exactly as `getEmailCampaign` returned it; to change a block, replace that
   whole `data-card` with a new `data-block`. You cannot write a `data-card` yourself — one that was not
@@ -246,8 +250,11 @@ Wrap the attribute in single quotes; write a single quote inside the JSON as `&#
   with the same fields.
 - A broken block is refused with `invalid_block` and nothing is written: JSON that does not parse, a
   product not in `listEmailOffers` (off sale, sold out, or a wrong id), a button without a label or an
-  `https://` URL, a callout with neither title nor text, an unsupported social platform, or a `data-card`
-  you wrote yourself. The `message` names the block; fix it and call again.
+  `https://` URL, a callout with neither title nor text, a social block with no supported link, or a
+  `data-card` you wrote yourself. The `message` names the block; fix it and call again.
+- A `data-block` written any other way (a bare `'` inside the JSON, say) is not recognized and not
+  refused: it stays a plain `div`, `contentWarnings` lists `div`, and it disappears when sending. If you see
+  that warning after writing blocks, fix the quoting — do not fall back to a bold link.
 - Links to the creator's own product and support pages get a tracking parameter when the newsletter is
   sent, so results can follow them to orders. Do not add one yourself.
 
