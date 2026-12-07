@@ -28,6 +28,7 @@ For anything about creating/editing plans, merchant branding, or discount codes,
   - each key has a fixed **scope** — this contract assumes `integration` scope. The authoritative scope is stored server-side against the key, not just the prefix.
   - mode is derived from the key; it is not passed per-request
   - **integration-scope keys are checkout-only.** They can read plans, create checkout sessions, query sessions/subscriptions/orders, and drive cancel/resume/portal-session. Calls to refund, manual checkout completion, plan, merchant config, or discount-code **write** endpoints return `403 KEY_SCOPE_FORBIDDEN` — see "Out of Scope" below.
+  - a key for a Payment product the merchant has **closed** returns `403 MERCHANT_INACTIVE` on every endpoint here except the ones that wind down what was already sold: `GET /checkout-sessions/{sessionId}`, `GET /subscriptions`, `GET /subscriptions/{subscriptionId}`, `POST /subscriptions/{subscriptionId}/cancel`, `GET /orders`, `GET /orders/{orderId}` and `POST /portal-sessions` keep working, so a checkout started before the close can still be fulfilled and subscribers can still be looked up and canceled. Resuming a subscription is refused. To keep selling, ask the merchant for a key from a product that is still open.
 
 ## Read Subscription Plans
 
@@ -159,6 +160,7 @@ Every failure returns `{ "error": string }`; business-rule failures also include
 | 400 | `INVALID_DISCOUNT_CODE` | The buyer-entered `discountCode` is invalid (see `reason`). | "That discount code can't be applied." Let them retry without it. |
 | 400 | `PER_CUSTOMER_LIMIT_REACHED` | The buyer-entered `discountCode` has hit its per-customer redemption cap for this buyer. | "That discount code can't be applied." Let them proceed without it — don't retry the same code for the same buyer. |
 | 403 | `KEY_SCOPE_FORBIDDEN` | You called refund, manual checkout completion, or a plan/config/discount **write** endpoint with this key. | This should not happen from a correctly-scoped integration — see "Out of Scope" below. Do not retry or attempt a workaround; ask the merchant to use the authorized path. |
+| 403 | `MERCHANT_INACTIVE` | The plan belongs to a Payment product the merchant has closed. | Never surface the code to the buyer. Tell the merchant the product is closed and ask for a key from an open one; don't retry. |
 | 401 | _(none)_ | Missing/invalid bearer token. | Server-side key problem — never surface to the buyer. |
 
 A best-practice plan-selection UI never shows a pay button for a plan that isn't `status: "active"` (query `GET …/plans?status=active` first), so `PLAN_INACTIVE` should only ever fire on a race.
@@ -283,7 +285,8 @@ Lets a subscriber manage their own subscription without you building cancel/resu
 
 - Endpoint: `POST /api/creator-subscription/portal-sessions`
 - Required headers: `Authorization: Bearer {portaly_payment_api_key}`, `Content-Type: application/json`
-- Request fields: `customerEmail` or `subscriptionId` (at least one required), `returnUrl` (required)
+- Request fields: `customerEmail` or `subscriptionId` (at least one required; the other may be omitted or sent as `null`), `returnUrl` (required)
+- Errors: `400` (neither field, body not valid JSON, or a malformed field), `401` (missing/invalid key), `404` (the subscription doesn't exist, belongs to another product, doesn't match the key's mode, or has no customer email on file). Don't retry the same request.
 - Response: `data.portalUrl` (redirect the subscriber here), `data.portalSessionId`, `data.expiresAt` (30 minutes)
 - This is a **server-to-server** call — never expose the API key client-side.
 

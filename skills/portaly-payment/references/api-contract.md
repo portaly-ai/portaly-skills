@@ -30,6 +30,7 @@ Use this when the human user asks how to authenticate third-party requests.
   - live keys start with `pcs_live_`, test keys start with `pcs_test_`
   - mode is derived from the key; it is not passed per-request
   - do not send `profileId` in write requests that derive it from the key
+  - a key that belongs to a Payment product the creator has **closed** returns `403` with `code: "MERCHANT_INACTIVE"` on the creator-subscription endpoints: the product can no longer sell. To keep selling, ask the creator for a key from a product that is still open (their main one); don't retry. The endpoints that wind down what was already sold keep accepting it, so nothing a subscriber already paid for is stranded: looking up a checkout session (`GET /api/creator-subscription/checkout-sessions/{sessionId}`, a checkout started before the product closed can still be fulfilled), listing and looking up subscriptions and orders (`GET` on `/subscriptions`, `/subscriptions/{subscriptionId}`, `/orders`, `/orders/{orderId}`), canceling a subscription (`POST /api/creator-subscription/subscriptions/{subscriptionId}/cancel`), refunding an order (`POST /api/creator-subscription/orders/{orderId}/refund`) and creating a portal session (`POST /api/creator-subscription/portal-sessions`). Resuming a subscription is refused — a closed product doesn't start charging again
 
 ## API Key Creation
 
@@ -558,6 +559,7 @@ the buyer on a dead page.
 | 400 | _(none)_ | Dynamic-pricing plan called without a positive `amount`, or malformed body. | Misconfiguration — log it; fix the request. |
 | 401 | _(none)_ | Missing/invalid bearer token. | Never surface — this is a server-side key problem. |
 | 403 | _(none)_ | API key not authorized for this plan's profile, or missing callback secret. | Never surface — server-side key problem. |
+| 403 | `MERCHANT_INACTIVE` | The plan belongs to a Payment product the creator has closed. | Never surface the code — tell the merchant the product is closed and ask for a key from an open one. Don't retry. |
 
 A best-practice plan-selection UI never shows a pay button for a plan that isn't
 `status: "active"` (query `GET …/plans` first), so `PLAN_INACTIVE` should only
@@ -1271,7 +1273,11 @@ Use this when the human user wants to let their subscribers manage their own sub
   - `customerEmail`: optional, the subscriber's email (required if `subscriptionId` is not provided)
   - `subscriptionId`: optional, scope to a single subscription (required if `customerEmail` is not provided)
   - `returnUrl`: required, URL to redirect the subscriber back to after they finish managing
-- At least one of `customerEmail` or `subscriptionId` must be provided.
+- At least one of `customerEmail` or `subscriptionId` must be provided. The one you don't use may be omitted or sent as `null`.
+- Error responses (`{ "error": string }`):
+  - `400` — neither `customerEmail` nor `subscriptionId` given, the body is not valid JSON, or a field is malformed. Fix the request; don't retry as-is.
+  - `401` — missing or invalid API key.
+  - `404` — the `subscriptionId` doesn't exist, belongs to another product, doesn't match the key's mode (a test key with a live subscription), or has no customer email on file to open the portal for. Don't retry the same request.
 
 Request body (by email — shows all subscriptions for this email):
 
