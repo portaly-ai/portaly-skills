@@ -164,6 +164,8 @@ Use this when the human user wants the Agent to create or maintain the product b
   - `status`: optional, `active` or `inactive`
   - `merchantPlanId`: optional merchant-side product id
   - `collectPhone`: optional boolean, **defaults to `true` on a new plan**. When on, the hosted checkout asks the buyer for a mobile number and refuses the payment without one; it comes back as `customerPhone` on the completed callback. Send `false` for a plan that should not ask.
+  - `termsOfService`: optional string, the merchant's terms of service for this plan — HTML, or plain text where each line becomes its own paragraph (line breaks inside HTML are not kept). Sanitized on write with the same allowlist as `description`; at most 20,000 characters of text (tags are not counted, over the limit is a `400`). An empty string, or markup with no text in it such as `<p></p>`, means no terms. `null` is treated as not sent. When non-empty and `termsEnabled` is not `false`, the hosted checkout shows the terms and the buyer must tick agreement before paying.
+  - `termsEnabled`: optional boolean, **defaults to `true` on a new plan**. Whether the hosted checkout shows `termsOfService`. `false` keeps the text stored but skips the terms step. `null` is treated as not sent.
   - `externalInformationUrl`: optional object with `url` and `text` (both required when present)
 - Request body (fixed pricing):
 
@@ -210,6 +212,8 @@ Use this when the human user wants the Agent to create or maintain the product b
   - `data.status`
   - `data.merchantPlanId`
   - `data.collectPhone` — whether the checkout asks the buyer for a mobile number. Absent on plans created before 2026-09, which do not ask.
+  - `data.termsOfService` — with a full-scope key, the terms stored on the plan (empty string when none), returned **even while they are switched off**. An integration-scope key gets only the terms checkout will show, so it is empty while they are switched off. Merchant-authored HTML — sanitize before rendering it yourself.
+  - `data.termsEnabled` — full-scope keys only: whether the hosted checkout shows `termsOfService`. A plan has a terms step only when this is `true` **and** `termsOfService` is non-empty.
   - `data.imageUrl` (resolved public image URL, or `null`)
   - `data.externalInformationUrl`
   - `data.createdAt`
@@ -228,12 +232,15 @@ Use this when the human user wants the Agent to create or maintain the product b
   - `status`: optional, `active` or `inactive`
   - `merchantPlanId`: optional
   - `collectPhone`: optional boolean. Turns the checkout's mobile-number field on or off for this plan. Only affects sessions created afterwards — a checkout already in flight keeps the setting it was created with.
+  - `termsOfService`: optional string. Same rules as create. Send an empty string to remove the terms; `null` or leaving it out keeps the current text.
+  - `termsEnabled`: optional boolean. Switches the terms step on or off without touching the stored text; `null` or leaving it out keeps the current setting.
+  - Changes to `termsOfService` and `termsEnabled` only affect sessions created afterwards — a checkout already in flight keeps the terms it was created with.
   - `externalInformationUrl`: optional object with `url` and `text` (both required when present); previously settable only at create time
   - plan image: not part of this request body at all — update it via `POST /api/creator-subscription/plans/{planId}/images` instead (see below)
 - **Locked fields — set at creation, cannot be changed afterward:**
   - `billingPeriod`
   - `pricingType`
-  - Do not include either in the update body if you're trying to change its value. Doing so returns **`422 PLAN_FIELD_LOCKED`** — the plan's `billingPeriod` and `pricingType` are fixed for its lifetime. If the merchant needs a different billing period or pricing model, create a new plan instead of trying to convert an existing one.
+  - Do not include either in the update body if you're trying to change its value. Doing so returns **`422 PLAN_FIELD_LOCKED`** — the plan's `billingPeriod` and `pricingType` are fixed for its lifetime. If the merchant needs a different billing period or pricing model, create a new plan instead of trying to convert an existing one. The old plan's terms of service and image do not carry over — set them on the new plan.
 
 `POST /api/creator-subscription/plans/{planId}/images`
 
@@ -584,6 +591,8 @@ Use this when the human user needs reconciliation or a status page.
   - `customer.email`
   - `customer.phone` — the mobile number the buyer entered; empty until they submit, and empty when nothing was collected. Collected only when the plan's `collectPhone` is on
   - `collectPhone` — whether this checkout asks for a mobile number (copied from the plan when the session was created)
+  - `termsOfService` — the terms copied from the plan when the session was created (merchant-authored HTML; empty string when this checkout has no terms step). Later edits to the plan do not change it
+  - `termsOfServiceHtml` — the same terms, sanitized by the server and safe to render as-is; prefer it if you display the terms. A session completed on the hosted checkout always has the buyer's acceptance, so there is no separate consent flag; manual completion skips the terms step (see Manual Completion)
   - `plan.{id, name, amount, currency, status}`
   - `expiresAt`
   - `createdAt`
@@ -751,6 +760,7 @@ What it does — and does not do:
 
 - It **only** sets the session to `completed` / `failed`, records the discount-code redemption (on `completed`), and sends `creator_subscription.checkout.completed` / `.failed` to `callbackUrl`.
 - It creates **no** subscription, payment record, order, or invoice. After it, `GET /subscriptions/{sessionId}` returns `404` and cancel / resume have nothing to act on; a monthly or yearly plan never renews; the payment never reaches the merchant's Portaly revenue, `GET /orders`, or payout; no e-invoice is issued.
+- It skips the hosted checkout's terms-of-service step: the buyer never sees or accepts the plan's terms, so if the plan has terms, getting the buyer's agreement is up to your flow.
 - The `checkout.completed` it sends looks the same as a hosted one, so a receiver that treats that event as "subscription exists" will be wrong for manually completed sessions. Track which sessions you completed this way.
 - Never use it to "finish" a hosted checkout that looks stuck — the buyer's payment may still be in flight. Poll `GET /checkout-sessions/{sessionId}` instead.
 
