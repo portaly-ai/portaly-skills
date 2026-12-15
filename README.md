@@ -45,14 +45,14 @@ npx skills add portaly-ai/portaly-skills --skill portaly-overview
 
 Orientation and navigation skill — helps you figure out what Portaly's open APIs can do before you commit to an integration, and which skill to install next. Does not perform any integration work itself.
 
-- A capabilities overview of the open API surface: subscription payments, digital products, discount codes, subscriber self-service, and order/invoice queries
+- A capabilities overview of the open API surface: subscription payments, digital products, discount codes, buyer promotion, subscriber self-service, order/invoice queries and refunds, and email
 - An API catalog by capability group, with instructions to fetch the always-current endpoint list live from `llms.txt` / `openapi.json`
 - A "common product feature → API / skill" mapping table
 - Pointers to Portaly's full API documentation:
   - [`portaly.ai/docs`](https://portaly.ai/docs) — interactive docs for humans
   - [`portaly.ai/openapi.json`](https://portaly.ai/openapi.json) — machine-readable OpenAPI spec
   - [`portaly.ai/llms.txt`](https://portaly.ai/llms.txt) — condensed LLM-oriented index
-- Routes you to `portaly-payment` and/or `portaly-product` for the actual implementation
+- Routes you to the skill that does the actual work — every other skill in this collection, including `portaly-payment-integration` for a merchant-issued integration key and `portaly-email-mcp` for newsletters written by your AI assistant
 
 **Skill triggers:**
 - "What can Portaly do?"
