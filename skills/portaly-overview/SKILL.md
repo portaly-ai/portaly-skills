@@ -1,12 +1,12 @@
 ---
 name: portaly-overview
-version: 0.3.3
-description: Orientation and navigation for what Portaly's open APIs can do — subscription payments, digital products, discount codes, buyer promotion, subscriber self-service, order/invoice queries, and email — plus an API catalog and where to find Portaly's API docs. Trigger when the user asks "what can Portaly do", "what APIs does Portaly have", wants a list or catalog of Portaly's APIs/endpoints, is evaluating Portaly's payment or product APIs before committing to an integration, is looking for Portaly API documentation, or is deciding which Portaly skill to install.
+version: 0.4.0
+description: Orientation and navigation for what Portaly's open APIs can do — subscription payments, digital products, discount codes, buyer promotion, subscriber self-service, order/invoice queries and refunds, and email — plus an API catalog and where to find Portaly's API docs. Trigger when the user asks "what can Portaly do", "what APIs does Portaly have", wants a list or catalog of Portaly's APIs/endpoints, is evaluating Portaly's payment or product APIs before committing to an integration, is looking for Portaly API documentation, or is deciding which Portaly skill to install.
 ---
 
 # Portaly Overview
 
-Use this skill to help a human user (or their agent) understand **what Portaly's open API surface can do** and **which skill or doc to go to next**. This is an orientation/navigation skill, not an integration workflow — it does not create checkout sessions, sign callbacks, or call any API itself. Once the user knows what they want, hand off to `portaly-payment` or `portaly-product` for the actual implementation steps.
+Use this skill to help a human user (or their agent) understand **what Portaly's open API surface can do** and **which skill or doc to go to next**. This is an orientation/navigation skill, not an integration workflow — it does not create checkout sessions, sign callbacks, or call any API itself. Once the user knows what they want, hand off to the matching skill (see **Routing to the Right Skill**) for the actual implementation steps.
 
 ## Portaly Environments
 
@@ -32,11 +32,13 @@ Portaly's open (third-party-facing) API surface currently covers:
 - **Subscription payments** — monthly and yearly recurring plans, one-time and dynamic (buyer/system-specified amount) pricing, hosted checkout sessions, recurring renewal callbacks, cancel/resume lifecycle management, and a subscriber self-service portal.
 - **Discount codes** — fixed/percent/free discounts with repeating or forever durations, applied at checkout.
 - **Digital products** — single-item or custom bundle checkout for a creator's existing digital products (courses, templates, downloads), hosted payment + email, signed webhook events.
-- **Orders and invoices** — query payment/order records and invoice status for reconciliation.
+- **Orders, invoices and refunds** — query payment/order records and invoice status for reconciliation, and fully refund a paid plan order (live full-scope key only; digital-product orders are refunded in the Portaly dashboard).
 - **Buyer promotion** — let a creator's own buyers earn a commission for referring other buyers on a one-time plan. Portaly issues the referral link on its hosted purchase-complete page and owns the ledger, settlement and payout; the creator's site only remembers which link a buyer arrived with. Taiwan accounts only.
 - **Email** (Premium plan) — send the app's own receipts, sign-in codes, notifications and newsletters from the creator's verified domain; delivery status per recipient and remaining quota.
 
-Payments, products and promotion are exposed under two API key prefixes (`pcs_live_*` / `pcs_test_*`) — one key covers all of them. Email is separate: it uses an email API key (`pem_*`) that cannot call payment endpoints, and a payment key cannot send email.
+Outside the HTTP API, **Email MCP** (Premium Plus plan) lets a creator's own AI assistant draft, test and — once the creator approves — send newsletters to the mailing lists they collected on Portaly, through Portaly's MCP server (`https://portaly.cc/mcp`). No code and no API key: the creator signs in.
+
+Payments, products and promotion are exposed under two API key prefixes (`pcs_live_*` / `pcs_test_*`) — one full-scope key covers all of them. A merchant can also hand an engineer an integration-scope key (`pcs_live_itg_*` / `pcs_test_itg_*`): it reads plans, creates checkout sessions and manages existing subscriptions, but refunds, manual checkout completion, and changes to plans, merchant config or discount codes answer `403 KEY_SCOPE_FORBIDDEN`. Email is separate: it uses an email API key (`pem_*`) that cannot call payment endpoints, and a payment key cannot send email.
 
 ## API Catalog
 
@@ -49,10 +51,10 @@ The open API surface, by group. Endpoints listed here are representative, not ex
 | Discount codes | Fixed / percent / free discounts | `GET/POST /api/creator-subscription/discount-codes`, `GET .../discount-codes/lookup` |
 | Checkout sessions | Start a hosted checkout for a plan; list unfinished checkouts (abandoned carts / declined first charges) for reconciliation and follow-up | `POST /api/creator-subscription/checkout-sessions`, `GET .../checkout-sessions`, `GET .../checkout-sessions/{sessionId}` |
 | Subscriptions | Query and manage active subscriptions | `GET /api/creator-subscription/subscriptions`, `POST .../subscriptions/{subscriptionId}/cancel`, `.../resume` |
-| Orders & invoices | Reconciliation and e-invoice status | `GET /api/creator-subscription/orders`, `GET .../invoices` |
+| Orders, invoices & refunds | Reconciliation, e-invoice status, full refund of a paid plan order | `GET /api/creator-subscription/orders`, `GET .../invoices`, `POST .../orders/{orderId}/refund` |
 | Subscriber portal | Self-service portal for subscribers | `POST /api/creator-subscription/portal-sessions` |
 | Digital products | List products, single-item / bundle checkout | `GET /api/digital-products`, `POST /api/digital-products/checkout-sessions` |
-| Webhooks | Signed callbacks for payment / subscription / product events | 8 event types (`creator_subscription.*`, `digital_product.*`) |
+| Webhooks | Signed callbacks for payment / subscription / product events | `creator_subscription.*` (checkout, payment, refund, subscription lifecycle) and `digital_product.*` (checkout, refund) — the full event list is in `openapi.json` |
 | Reviews | Embed verified-buyer review widget (hosted iframe, not a JSON API) | `https://portaly.ai/embed/reviews/{slug}` (iframe embed, no API key) |
 | Buyer promotion | Switch buyer promotion on for the product and set the one commission rate every eligible one-time plan shares | `GET/PUT /api/creator-subscription/promotion` |
 | Email (`pem_*` key, Premium plan) | Send email from the creator's domain, track delivery, check quota | `POST /api/email/emails`, `POST /api/email/batches`, `GET /api/email/emails/{id}`, `GET /api/email/quota` |
@@ -71,6 +73,8 @@ The open API surface, by group. Endpoints listed here are representative, not ex
 | Promotions / coupon codes / referral discounts | `portaly-payment` | `POST /api/creator-subscription/discount-codes`, `GET /api/creator-subscription/discount-codes/lookup` |
 | Letting subscribers cancel, resume, or manage their own plan | `portaly-payment` | `POST /api/creator-subscription/portal-sessions` |
 | Merchant-initiated subscription lifecycle management | `portaly-payment` | `POST /api/creator-subscription/subscriptions/{id}/cancel`, `.../resume` |
+| Refunding a plan order from my own back office | `portaly-payment` | `POST /api/creator-subscription/orders/{orderId}/refund` (live full-scope key only) |
+| Wiring a merchant's checkout into their app with the integration key (`pcs_*_itg_*`) they gave me | `portaly-payment-integration` | `GET /api/creator-subscription/plans`, `POST /api/creator-subscription/checkout-sessions` |
 | Syncing payment events into your own DB | `portaly-payment` or `portaly-product` | signed callback / webhook (`x-portaly-signature`) |
 | Selling a creator's courses, templates, or downloads on your own site | `portaly-product` | `GET /api/digital-products`, `POST /api/digital-products/checkout-sessions` |
 | A custom multi-item bundle checkout | `portaly-product` | `POST /api/digital-products/checkout-sessions` with multiple `items[]` |
@@ -79,6 +83,7 @@ The open API surface, by group. Endpoints listed here are representative, not ex
 | Show verified ratings / social proof on my site | `portaly-review` | hosted iframe embed (no API key) |
 | Letting my own buyers refer others and earn a commission | `portaly-affiliate` | `PUT /api/creator-subscription/promotion` + `profitSharingId` on checkout-session creation |
 | Sending my app's receipts, sign-in codes or notifications from my own domain | `portaly-email` | `POST /api/email/emails` |
+| Having my AI assistant write and send newsletters to my Portaly mailing lists | `portaly-email-mcp` | Portaly MCP server (`https://portaly.cc/mcp`), no API key |
 
 If a request spans more than one row (e.g. a membership site that also sells one-off templates), install both `portaly-payment` and `portaly-product` — they share the same API key.
 
@@ -98,6 +103,10 @@ When this skill's summaries and those docs disagree, **the docs at `https://port
   ```bash
   npx skills add portaly-ai/portaly-skills --skill portaly-payment
   ```
+- **`portaly-payment-integration`** — install instead of `portaly-payment` when an engineer is wiring checkout into a merchant's app with an integration-scope key (`pcs_*_itg_*`) the merchant issued, rather than setting up their own Portaly account.
+  ```bash
+  npx skills add portaly-ai/portaly-skills --skill portaly-payment-integration
+  ```
 - **`portaly-product`** — install for anything involving listing and selling a creator's existing digital products, including bundle checkout.
   ```bash
   npx skills add portaly-ai/portaly-skills --skill portaly-product
@@ -114,7 +123,11 @@ When this skill's summaries and those docs disagree, **the docs at `https://port
   ```bash
   npx skills add portaly-ai/portaly-skills --skill portaly-email
   ```
-- If the user has no Portaly account or API key yet: they register at `https://portaly.cc/payment` and create an API key at `https://portaly.cc/admin/creator-subscription` — or, for email, an email API key at `https://portaly.cc/admin/email/api-keys` (all human-operated pages — open them in a browser for the user; the matching skill's workflow covers this step in detail).
+- **`portaly-email-mcp`** — install when the creator wants their AI assistant itself to write and send newsletters to their Portaly mailing lists (no code to write). Needs the Premium Plus plan (頂級+); a Premium member may be offered a 14-day Premium Plus trial in the Portaly admin.
+  ```bash
+  npx skills add portaly-ai/portaly-skills --skill portaly-email-mcp
+  ```
+- If the user has no Portaly account or API key yet: they register at `https://portaly.cc/payment` and create an API key at `https://portaly.cc/admin/creator-subscription` — or, for email, an email API key at `https://portaly.cc/admin/email/api-keys`; Email MCP is connected from `https://portaly.cc/admin/email/mcp` (all human-operated pages — open them in a browser for the user; the matching skill's workflow covers this step in detail).
 - Once installed, **follow that skill's own Workflow section** for the actual integration steps (API key setup, session creation, callback/webhook verification, etc.). This skill does not repeat those steps — it only tells you which one to load.
 
 ## Report the Installed Skill Version
@@ -133,7 +146,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
   Authorization: Bearer {PORTALY_API_KEY}
   Content-Type: application/json
 
-  { "skillName": "portaly-overview", "version": "0.3.3" }
+  { "skillName": "portaly-overview", "version": "0.4.0" }
   ```
 - `version` is this skill's `version` from the frontmatter at the top of THIS file — use the literal value of the SKILL.md you are currently running, so the report reflects what is actually installed.
 - The request body carries only `skillName` and `version`. If the call fails, ignore it and continue — it never blocks anything.
@@ -148,11 +161,14 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
 - **Never point the user at admin-only endpoints or the internal admin dashboard API.** `https://portaly.cc/admin/creator-subscription` is a human-operated dashboard, not part of the third-party-facing API surface — mention it only as where a human creates an API key, not as something to call.
 - **Do not repeat or fork the detailed workflow steps** from `portaly-payment` or `portaly-product` here. If the user needs implementation detail, route them to the matching skill instead of improvising.
 - **If this document and `https://portaly.ai/docs` disagree, the docs win.** Treat this skill's mapping table as a pointer, not a contract.
-- **Do not invent endpoints.** Every path referenced above must exist in `portaly-payment`'s, `portaly-product`'s or `portaly-email`'s `references/api-contract.md`, or in the published `/openapi.json`. If a user asks for a capability not covered by any row in the mapping table, say it isn't currently part of the open API rather than guessing a plausible-sounding endpoint.
+- **Do not invent endpoints.** Every path referenced above must exist in another Portaly skill's `references/` (such as `portaly-payment`'s, `portaly-product`'s or `portaly-email`'s `api-contract.md`), or in the published `/openapi.json`. If a user asks for a capability not covered by any row in the mapping table, say it isn't currently part of the open API rather than guessing a plausible-sounding endpoint.
 
 ## Resources
 
 - `../portaly-payment/SKILL.md` and `../portaly-payment/references/api-contract.md` — full subscription/payment contract.
 - `../portaly-product/SKILL.md` and `../portaly-product/references/api-contract.md` — full digital products contract.
+- `../portaly-payment-integration/SKILL.md` — what an integration-scope key can and cannot do.
+- `../portaly-affiliate/SKILL.md` and `../portaly-affiliate/references/promotion-api.md` — buyer promotion.
 - `../portaly-email/SKILL.md` and `../portaly-email/references/api-contract.md` — full email contract.
+- `../portaly-email-mcp/SKILL.md` — newsletters through Portaly's MCP server.
 - `https://portaly.ai/docs`, `https://portaly.ai/openapi.json`, `https://portaly.ai/llms.txt` — canonical API documentation.
