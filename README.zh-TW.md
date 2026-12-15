@@ -45,14 +45,14 @@ npx skills add portaly-ai/portaly-skills --skill portaly-overview
 
 導航型 skill — 在你決定串接前，先了解 Portaly 開放 API 能做哪些事，以及該裝哪個 skill。本身不執行任何串接動作。
 
-- 開放 API 能力總覽：訂閱支付、數位商品、優惠碼、訂閱者自助服務、訂單／發票查詢
+- 開放 API 能力總覽：訂閱支付、數位商品、優惠碼、買家推廣、訂閱者自助服務、訂單／發票查詢與退款、寄信
 - 依能力分組的 API 目錄，並指示 agent 從 `llms.txt`／`openapi.json` 即時抓取最新完整端點清單
 - 「常見產品功能 → API / skill」對照表
 - 指向 Portaly 完整 API 文件：
   - [`portaly.ai/docs`](https://portaly.ai/docs) — 給人看的互動式文件
   - [`portaly.ai/openapi.json`](https://portaly.ai/openapi.json) — 機器可讀的 OpenAPI 規格
   - [`portaly.ai/llms.txt`](https://portaly.ai/llms.txt) — 給 LLM 快速索引用的精簡版
-- 依需求導流到 `portaly-payment` 和／或 `portaly-product` 進行實際串接
+- 依需求導流到實際做事的 skill：本集合的其他 skill 都涵蓋在內，包括拿商家發的 integration key 串接用的 `portaly-payment-integration`，以及讓 AI 助理幫你寫電子報的 `portaly-email-mcp`
 
 **Skill 觸發條件：**
 - 「Portaly 能做什麼？」
