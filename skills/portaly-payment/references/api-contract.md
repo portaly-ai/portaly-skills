@@ -861,7 +861,7 @@ Payload example:
 | `creator_subscription.payment.succeeded` | A recurring **renewal** charge succeeds (monthly/yearly) | Not sent for the first checkout charge — that is `checkout.completed`. |
 | `creator_subscription.payment.failed` | A recurring **renewal** charge fails | Sent on **every** failed attempt. On the 3rd consecutive failure the subscription is canceled and `creator_subscription.canceled` is also sent. Not sent when 91APP cannot confirm the outcome (maintenance, 5xx, timeout, lost response): Portaly resends the identical charge silently for up to 45 minutes, and if the outcome is still unknown the renewal pauses until Portaly reconciles it with 91APP by hand. A renewal confirmed that way may arrive without a callback, so poll the subscription if a renewal looks stuck. |
 | `creator_subscription.payment.refunded` | A payment order is fully refunded | Deduplicate on `event + orderId` — the two refund outcomes share an `orderId`, so without the event prefix they cancel each other out. `amount` and `refundedAmount` are the same post-discount order amount. |
-| `creator_subscription.payment.refund_failed` | A refund reaches a terminal failure | Deduplicate on `event + orderId`. No money moved; statistics reversal and subscription cancellation are not rolled back, so Portaly must handle it manually. |
+| `creator_subscription.payment.refund_failed` | A refund reaches a terminal failure | Deduplicate on `event + orderId`. No money moved; statistics reversal and subscription cancellation are not rolled back, so Portaly must handle it manually. Exception: `refundFailureReason: "insufficient_balance"` (see Order Refund) — the order is back to `liquid`, nothing was reversed, and the refund can be requested again later. |
 | `creator_subscription.active` | Subscription transitions **into** active, or a pending cancellation is resumed | Not re-sent for an already-active renewal, but it *is* re-sent each time a subscription recovers from `past_due` and each time `POST /subscriptions/{id}/resume` clears a pending cancellation (`status` stays `active`, `cancelAtPeriodEnd` goes back to `false`), so treat it as repeatable. A hosted checkout creates the subscription already active, so this also fires on the first checkout — in **no guaranteed order** relative to `checkout.completed`. Don't make handling it depend on having processed `checkout.completed` first. |
 | `creator_subscription.cancel_requested` | `cancelAtPeriodEnd` set true | Sent again on every cancel after a resume, so don't dedupe it on `subscriptionId` alone. |
 | `creator_subscription.canceled` | Subscription becomes `canceled` | Fired for any cancellation, including the 3rd-failure auto-cancel. |
@@ -940,7 +940,7 @@ Renewal-failure payload (`creator_subscription.payment.failed`):
 - `willCancel` is `true` and `nextRetryAt` is `null` on the final (3rd) failure; `status` is then `canceled`.
 - `amount` on `payment.succeeded` / `payment.failed` is the **charged (or attempted) post-discount** amount, not the plan price. The lifecycle events (`active` / `cancel_requested` / `canceled`) carry the subscription's undiscounted base amount in that same field — they move no money, so never reconcile from them.
 
-Refund terminal payload fields shared by both events: `event`, the subscription lifecycle base fields, `orderId`, `paymentId`, `paymentReference`, `orderMerchantOrderNumber`, `amount`, `currency`, `refundedAmount`, `refundRequestedAt`, `refundRequestedBy`, `refundReason`, `refundReasonNote`, `refundProvider`, and `subscriptionCanceledByRefund`. Successful refunds add `refundedAt` and `refundReference`; failures add `refundFailedAt`, `refundFailureReason`, and nullable `refundFailureRetryable`.
+Refund terminal payload fields shared by both events: `event`, the subscription lifecycle base fields, `orderId`, `paymentId`, `paymentReference`, `orderMerchantOrderNumber`, `amount`, `currency`, `refundedAmount`, `refundRequestedAt`, `refundRequestedBy`, `refundReason`, `refundReasonNote`, `refundProvider`, and `subscriptionCanceledByRefund`. Successful refunds add `refundedAt` and `refundReference`; failures add `refundFailedAt`, `refundFailureReason`, and nullable `refundFailureRetryable`. `refundFailureReason: "insufficient_balance"` means the creator's withdrawable balance could not cover refunding an already-settled order: no money moved, the subscription was not canceled (`subscriptionCanceledByRefund: false`), and the order is back to `liquid`.
 
 ```json
 {
@@ -1141,7 +1141,7 @@ Use this when the human user needs to query payment/order records for a profile.
   - `data[].refundRequestedAt`: request acceptance time, or null
   - `data[].refundedAt`: provider-confirmed success time, or null
   - `data[].refundFailedAt`: terminal failure time, or null
-  - `data[].refundFailureReason`: failure reason, or null
+  - `data[].refundFailureReason`: failure reason, or null. `insufficient_balance` comes with `status: "liquid"` (see Order Refund)
   - `data[].createdAt`
   - `data[].paidAt`
   - `pagination.hasMore`: boolean
@@ -1158,6 +1158,7 @@ Use this when the human user needs to query payment/order records for a profile.
 - Authentication: live full-scope API key only. Integration-scope keys return `403 KEY_SCOPE_FORBIDDEN`; test keys return `409 TEST_MODE_REFUND_UNSUPPORTED` before the order is read.
 - Body: `reason` (`customer_requested` | `duplicate` | `fraudulent` | `manual` | `other`) is required for API-key callers; optional `reasonNote` is limited to 500 characters; optional positive integer `amount` must exactly equal the order amount because partial refunds are unsupported.
 - `202`: this request changed a `paid` / `liquid` order to `refund`. A terminal `creator_subscription.payment.refunded` or `.refund_failed` event will follow.
+- A `liquid` (already settled) order is refunded only when the creator's withdrawable balance covers it. If it does not, the request still returns `202`, then `.refund_failed` arrives with `refundFailureReason: "insufficient_balance"`, the order returns to `liquid`, and nothing is reversed. This is not `REFUND_ATTEMPT_FAILED`: once the balance covers it (for example after new sales settle), the same request is accepted again. Tell the creator the refund is waiting on their balance; don't retry in a loop.
 - `200`: the order was already refunded or is already processing, including a delayed provider retry; no second provider refund starts.
 - `400 PARTIAL_REFUND_NOT_SUPPORTED`: `amount` does not equal the full order amount.
 - `409`: `ORDER_NOT_REFUNDABLE`, `ZERO_AMOUNT_NOT_REFUNDABLE`, `REFUND_LOCKED_DEFERRED_RELEASED`, `REFUND_ATTEMPT_FAILED`, or `TEST_MODE_REFUND_UNSUPPORTED`.
