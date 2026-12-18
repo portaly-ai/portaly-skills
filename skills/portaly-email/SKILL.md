@@ -3,9 +3,9 @@ name: portaly-email
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.2.0
+version: 0.2.1
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 description: "Help users send email (order receipts, sign-in codes, notifications, newsletters, promotions) from their own domain through Portaly's email API — API key setup, sending-domain verification, the sandbox, sending single, batch and scheduled emails, delivery status, quota, and testing bounces safely with the mailbox simulator. Trigger when the user wants their app to send email through Portaly, mentions Portaly Email, a pem_ key, sandbox.portaly.tw, or is troubleshooting a Portaly email that bounced, was rejected, or never arrived. Creating an email API key needs the Premium plan (頂級) or above."
 ---
 
@@ -48,11 +48,13 @@ disagree, the docs win.
 ## Admin Pages
 
 The human's setup steps happen on these pages. Each link opens the right tab directly; a
-signed-out user is sent through sign-in and back to the same page.
+signed-out user is sent through sign-in and back to the same page. The pages live on `portaly.cc`,
+Portaly's creator site and admin, while the API and its docs live on `portaly.ai` — both are
+Portaly's own domains, and the key is only ever sent to the API host.
 
 | Page | Link | What the human does there |
 |---|---|---|
-| 系統信件 (API keys) | https://portaly.cc/admin/email/api-keys | 「建立 API Key」, copy the key (shown once), 「撤銷」 a leaked one. On the first visit the page shows 「立即串接」 instead: press it, step through (or 「略過」) the short three-step tour, then close the 「立即開始」 dialog that opens (it only shows this skill's install prompt) |
+| 系統信件 (API keys) | https://portaly.cc/admin/email/api-keys | 「建立 API Key」, copy the key (shown once), 「撤銷」 a leaked one. On the first visit the page shows 「立即串接」 instead: press it, step through (or 「略過」) the short three-step tour, then close the 「立即開始」 dialog that opens (an onboarding note; nothing to do there) |
 | 寄件設定 (sending settings) | https://portaly.cc/admin/email/domains | Under 寄件網域: 「新增網域」, 「查看」 its DNS records, 「重新檢查」 after adding them |
 | 寄信紀錄 (send log) | https://portaly.cc/admin/email/messages | What was sent and each recipient's status |
 | 訂閱管理 (plan) | https://portaly.cc/admin/subscription | Upgrade to Premium |
