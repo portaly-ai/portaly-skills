@@ -119,7 +119,8 @@ and checks verification through the API:
    https://portaly.cc/admin/subscription. `409 HOST_TAKEN` → another Portaly account holds it;
    pick another subdomain or contact Portaly. `403 ACCOUNT_DOMAIN_SUSPENDED` → another of their
    domains is suspended for bounces or complaints, so no new domain can be bound until Portaly
-   restores it; don't retry — tell them to contact Portaly support. Their API sending is not blocked.
+   restores it; don't retry — tell them to contact Portaly support. API sends from their other
+   domains keep working; the suspended one cannot send until it is restored.
 4. Hand over the DNS records from `data.dnsRecords`: three DKIM `CNAME`s, then an `MX` and a `TXT`
    for the MAIL FROM subdomain (SPF), then the optional DMARC `TXT` (`optional: true`).
    - Find their DNS provider first (`dig +short NS example.com` — the nameservers name it) and give
