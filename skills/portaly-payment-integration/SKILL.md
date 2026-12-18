@@ -1,6 +1,6 @@
 ---
 name: portaly-payment-integration
-version: 0.16.6
+version: 0.16.7
 description: Lean Portaly Payment integration skill for a team's engineering side working with an integration-scope API key (pcs_test_itg_ / pcs_live_itg_) — read active plans at runtime, create checkout sessions, list unfinished checkouts, verify signed payment and refund callbacks, and optionally drive subscriber self-service (cancel/resume/portal). Cannot initiate refunds or manage plans, merchant config, or discount codes; those require a live full-scope key or stay in the Portaly dashboard. Trigger when the user mentions Portaly Payment team integration, an integration API key, or a pcs_*_itg_ key, wants the merchant's unfinished or failed checkouts (the dashboard's 未完成結帳 / 付款失敗), or is troubleshooting a Portaly test payment, test card, sandbox order, or a renewal callback that never arrived.
 ---
 
@@ -33,10 +33,9 @@ Any attempt at the above returns **`403 KEY_SCOPE_FORBIDDEN`**. This is by desig
 
 ## Quick Start
 
-> **Precondition — you need an integration key from the merchant.** Unlike a solo integration where you'd register your own Portaly Payment account, here **the merchant already has one**. They create the integration key in their own dashboard and hand it to you **together with their integration instructions** (which callback URL to use, which plans apply, etc.). You do not sign up for anything yourself — if you don't have a key yet, ask the person who briefed you on this integration for one.
+> **Precondition — you need an integration key from the merchant.** Unlike a solo integration where you'd register your own Portaly Payment account, here **the merchant already has one**. They create the integration key in their own dashboard and send you **their integration instructions** (which callback URL to use, which plans apply, etc.); the key itself goes into this project's `.env` (or secret manager), put there by whoever holds it — never sent to you. You do not sign up for anything yourself — if the key is not in the environment yet, ask the person who briefed you on this integration to add it there.
 
-- Ask for `PORTALY_API_KEY` (a `pcs_test_itg_…` or `pcs_live_itg_…` value) and `PORTALY_CALLBACK_SECRET`, together with whatever integration notes the merchant provided.
-- Put both in `.env`:
+- Ask for the merchant's integration notes, and ask the person who has the key (a `pcs_test_itg_…` or `pcs_live_itg_…` value) and the callback secret to put both into `.env` **themselves**, in their editor or shell — never by sending the values to you:
 
   ```
   PORTALY_API_KEY=pcs_test_itg_xxx        # or pcs_live_itg_xxx for live mode
@@ -44,6 +43,9 @@ Any attempt at the above returns **`403 KEY_SCOPE_FORBIDDEN`**. This is by desig
   ```
 
 - The agent reads these at runtime via `process.env.PORTALY_API_KEY` (Node) or `os.environ["PORTALY_API_KEY"]` (Python) — never inline the literal value.
+- **The value never appears in plain text** — not in a command you write, a message, a file you create, or output you show. Referring to it by name is fine: `process.env.PORTALY_API_KEY`, `os.environ["PORTALY_API_KEY"]`, or `"$PORTALY_API_KEY"` left for the shell to expand. Do not open, `cat`, `grep` or print `.env`.
+- **When you call the API yourself** (the version report, listing plans, setup calls): `.env` is not loaded into your shell, so load it inside the same command, without printing anything from it — e.g. `node --env-file=.env call.mjs` with the script reading `process.env` (Node 20.6+), or `set -a; . ./.env; set +a; curl -sS -H "Authorization: Bearer $PORTALY_API_KEY" …` as one command. Never add `-v`, `set -x` or anything else that echoes headers or variables. With a secret manager, wrap the command in its runner instead (e.g. `op run --`, `doppler run --`).
+- To check a variable is set, test for presence only — e.g. `node --env-file=.env -e "process.exit(process.env.PORTALY_API_KEY ? 0 : 1)"`, or the equivalent for the project's stack or secret manager.
 - **Before proceeding, verify `.gitignore` includes `.env`.** If it doesn't exist or doesn't list `.env`, create/update it now. Never commit credentials.
 - **Never ask for the API key or `callbackSecret` to be pasted into chat.** If it happens anyway, tell the user to rotate the key in the Portaly dashboard — treat the pasted value as compromised.
 
@@ -59,7 +61,7 @@ POST https://portaly.ai/api/creator-subscription/skill-version
 Authorization: Bearer {PORTALY_API_KEY}
 Content-Type: application/json
 
-{ "skillName": "portaly-payment-integration", "version": "0.16.6" }
+{ "skillName": "portaly-payment-integration", "version": "0.16.7" }
 ```
 
 `version` is this file's frontmatter `version` — use the literal value from the SKILL.md you're currently running. Ignore failures; it never blocks anything else.
@@ -113,7 +115,7 @@ Content-Type: application/json
 - `422 PLAN_INACTIVE` — the plan was archived between page load and checkout. Show a friendly "no longer available" message, re-fetch `GET /plans?status=active`, and re-render. Don't retry the same call.
 - `404 PLAN_NOT_FOUND` — the `planId` doesn't exist for this merchant (misconfigured on your side, or the plan was removed). Log it, then recover the same way as `PLAN_INACTIVE`: re-fetch `GET /plans?status=active`, re-render the current plan list, and prompt the user to pick an available plan. Never show the buyer a raw payment error, and don't retry the same `planId`.
 - `403 KEY_SCOPE_FORBIDDEN` — you (or a library) called the refund endpoint, manual checkout completion (`/complete`), or a plan/config/discount **write** endpoint with this key. **Do not retry. Do not attempt a workaround or use a different key you might have lying around.** Tell the user plainly: this key is for integration only; refunds require the merchant's live full-scope path, while plan, pricing, and discount-code changes go through the Portaly dashboard.
-- `403 MERCHANT_INACTIVE` — the key belongs to a Payment product the merchant has closed. Don't retry. Tell the user the product is closed and ask the merchant for a key from a product that is still open. Looking up an existing checkout session, listing and looking up subscriptions and orders, canceling a subscription, and creating a portal session still work with this key; resuming a subscription doesn't.
+- `403 MERCHANT_INACTIVE` — the key belongs to a Payment product the merchant has closed. Don't retry. Tell the user the product is closed; the merchant creates a key under a product that is still open, and whoever holds it replaces the value in `.env` (or the secret manager) themselves. Looking up an existing checkout session, listing and looking up subscriptions and orders, canceling a subscription, and creating a portal session still work with this key; resuming a subscription doesn't.
 - See `references/api-contract.md` → "Error responses" and "Out Of Scope For This Key" for the full table.
 
 ### 6. Subscriber self-service (optional)

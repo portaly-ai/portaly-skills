@@ -3,9 +3,9 @@ name: portaly-payment
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.20.2
+version: 0.20.3
 metadata:
-  version: "0.20.2"
+  version: "0.20.3"
 description: Help users integrate Portaly Payment hosted checkout, including merchant setup, subscription plans (monthly, yearly with 12-month deferred disbursement, one-time), checkout sessions, recurring renewal callbacks, and callback verification. Also covers test mode — which test card to use, why a test subscription never renews, and where test orders end up. Trigger when the user mentions Portaly Payment, creator subscription, wants to add subscription-based checkout to their application, wants the list of unfinished or failed checkouts (the dashboard's 未完成結帳 / 付款失敗) to follow up or reconcile, or is troubleshooting a Portaly test payment, test card, sandbox order, or a renewal callback that never arrived.
 ---
 
@@ -116,7 +116,7 @@ See `PROVIDER.md` at the repo root for the backend compatibility contract.
   - **First-time installers have typically not passed verification yet**, so live is not available to them. Tell them this is expected, not an error.
   - **Recommend starting with a test key** (`pcs_test_…`) — it lets them build and exercise most of the integration (config, plans, checkout, callbacks) against TapPay sandbox immediately, with no real charges — but not all of it. See the test-mode bullets above for what a green test run leaves unproven: renewals, the live 91APP redirect-and-return, invoicing and settlement. After payment verification passes, they return to the dashboard, create a live key, and swap `PORTALY_API_KEY` to the `pcs_live_…` value for production. No code changes are needed — the mode is derived from the key.
 - Be explicit that this step is performed by a human operator in Portaly Payment Dashboard, not by the third-party integration code.
-- Tell the human user to store the issued secret material safely, or store it on the user's behalf only in an appropriate secret manager or secure environment store.
+- Tell the human user to store the issued secret material safely themselves — in `.env` or their secret manager. Do not take the values to store them on the user's behalf.
 - Explain that the API key is used for bearer authentication in API calls and the `callbackSecret` is used for verifying the authenticity of callbacks from Portaly If user asking.
 - **Never ask the user to paste the API key or `callbackSecret` into chat.** Chat transcripts can be logged, cached, or echoed back by the model in summaries, diffs, or tool call arguments. Treat secrets as values the agent never needs to see in plaintext.
 - Instead, instruct the human user to place the secrets into `.env` **themselves** (via their editor or shell), using this template:
@@ -127,7 +127,10 @@ See `PROVIDER.md` at the repo root for the backend compatibility contract.
   ```
 
 - The agent reads these at runtime via `process.env.PORTALY_API_KEY` (Node) or `os.environ["PORTALY_API_KEY"]` (Python) — it never needs the literal secret value in-context.
-- If the project uses a secret manager (1Password CLI, Doppler, AWS/GCP Secrets Manager, Vault, etc.), prefer that over `.env`.
+- **The value never appears in plain text** — not in a command you write, a message, a file you create, or output you show. Referring to it by name is fine: `process.env.PORTALY_API_KEY`, `os.environ["PORTALY_API_KEY"]`, or `"$PORTALY_API_KEY"` left for the shell to expand. Do not open, `cat`, `grep` or print `.env`.
+- **When you call the API yourself** (the version report, listing plans, setup calls): `.env` is not loaded into your shell, so load it inside the same command, without printing anything from it — e.g. `node --env-file=.env call.mjs` with the script reading `process.env` (Node 20.6+), or `set -a; . ./.env; set +a; curl -sS -H "Authorization: Bearer $PORTALY_API_KEY" …` as one command. Never add `-v`, `set -x` or anything else that echoes headers or variables. With a secret manager, wrap the command in its runner instead (e.g. `op run --`, `doppler run --`).
+- To check a variable is set, test for presence only — e.g. `node --env-file=.env -e "process.exit(process.env.PORTALY_API_KEY ? 0 : 1)"`, or the equivalent for the project's stack or secret manager.
+- If the project uses a secret manager (1Password CLI, Doppler, AWS/GCP Secrets Manager, Vault, etc.), prefer that over `.env` — the human puts the values there, and the code reads them the same way, by name.
 - **Before proceeding, verify that `.gitignore` includes `.env`.** If `.gitignore` does not exist or does not include `.env`, create or update it immediately. Never allow credentials to be committed to version control.
 - If the user does paste a secret into chat by mistake, advise them to **rotate the key** in the Portaly Payment Dashboard before using it — assume the pasted value is compromised.
 
@@ -147,7 +150,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
   Authorization: Bearer {PORTALY_API_KEY}
   Content-Type: application/json
 
-  { "skillName": "portaly-payment", "version": "0.20.2" }
+  { "skillName": "portaly-payment", "version": "0.20.3" }
   ```
 - `version` is this skill's `metadata.version` from the frontmatter at the top of THIS file — use the literal value of the SKILL.md you are currently running, so the report reflects what is actually installed.
 - The request body carries only `skillName` and `version`. If the call fails, ignore it and continue — it never blocks anything.
@@ -168,7 +171,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
 - Agent should perform plan creation, plan updates, and plan image uploads directly by API call with the Portaly Payment API key.
 - **Before creating a new plan, always query existing plans** with `GET /api/creator-subscription/plans` using the current API key. Plans are shared across live and test modes; if a suitable plan already exists, reuse it instead of creating a duplicate.
 - Require at least one active plan in Portaly before creating a checkout session. Only render a pay button for a plan whose `status` is `active`; a checkout session for an archived (`inactive`) plan is rejected with `422 PLAN_INACTIVE`. Handle that as a friendly "this plan is no longer available" state, not a generic payment error — see the Error responses table under Session Creation in `references/api-contract.md`.
-- If any call answers `403` with `code: "MERCHANT_INACTIVE"`, the key belongs to a Payment product the creator has closed and can no longer sell. Don't retry. To keep selling, ask the creator for a key from a product that is still open. The same key can still look up, cancel and refund the closed product's existing subscriptions and orders — see Bearer Auth in `references/api-contract.md` for the endpoints that keep working.
+- If any call answers `403` with `code: "MERCHANT_INACTIVE"`, the key belongs to a Payment product the creator has closed and can no longer sell. Don't retry. To keep selling, the creator creates a key under a product that is still open and replaces the value in `.env` (or their secret manager) themselves. The same key can still look up, cancel and refund the closed product's existing subscriptions and orders — see Bearer Auth in `references/api-contract.md` for the endpoints that keep working.
 - Use the Plan APIs to create or update the product basics that the human user wants to list on Portaly.
 - Confirm the plan name, description, amount, currency, billing period (`monthly`, `yearly`, or `one-time`), pricing type (`fixed` or `dynamic`), and status match the intended product.
 - **A new plan asks the buyer for a mobile number at checkout** (`collectPhone`, defaults to `true`) and will not take the payment without one. The number comes back as `customerPhone` on the completed callback and shows in the creator's order list and export. Ask the human user whether they need it — if not, create the plan with `collectPhone: false`, or turn it off later with `PUT /plans/{planId}`. Plans created before 2026-09 do not ask unless the creator turns it on.

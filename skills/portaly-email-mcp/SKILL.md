@@ -3,9 +3,9 @@ name: portaly-email-mcp
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.4.0
+version: 0.4.1
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
 description: "Act as a Portaly creator's newsletter assistant through Portaly's Email MCP tools — connect the Portaly MCP server, draft newsletters to the creator's own mailing lists (text plus blocks such as product cards and buttons), send a test copy to the creator, hand over the confirmation link, send or schedule once the creator approves, and report open, click, and per-link results. Trigger when the user wants their AI assistant to write or send a Portaly newsletter / 電子報 / 發信, mentions Portaly Email MCP or 發信 MCP, asks how their last Portaly newsletter performed, or pastes a Portaly 發信 MCP install prompt. Email MCP needs the Premium Plus plan (頂級+); a Premium member may be able to claim a 14-day Premium Plus trial in the Portaly admin."
 ---
 
@@ -85,7 +85,8 @@ Add it in whatever client you are running in:
 
 - **Claude Code:** `claude mcp add --transport http portaly https://portaly.cc/mcp`, then have the creator
   run `/mcp` and pick `portaly` to sign in.
-- **Cursor:** add to `.cursor/mcp.json` (or the global `~/.cursor/mcp.json`):
+- **Cursor:** add to `.cursor/mcp.json` (or the global `~/.cursor/mcp.json`). On the token fallback below,
+  the creator edits this file themselves, and once it holds a token you do not open it:
   ```json
   { "mcpServers": { "portaly": { "url": "https://portaly.cc/mcp" } } }
   ```
@@ -98,9 +99,11 @@ one to connect, and one connection covers one profile. Do not tell the creator t
 the sign-in page asks. Most clients need a restart or a new session before the new tools show up.
 
 If the client cannot do OAuth sign-in, the creator can create a token under 「建立 token」 at
-`https://portaly.cc/admin/product/mcp` and configure the same URL with the header
-`Authorization: Bearer mcp_ptly_…`. The token is shown once; it goes in the client's config, never in a
-chat message or a committed file.
+`https://portaly.cc/admin/product/mcp` and add it **themselves** to the client's MCP settings, on the same
+URL with the header `Authorization: Bearer mcp_ptly_…`. The token is shown once. You never handle it: do
+not ask for it, do not offer to write it into a config file, and do not read a config that holds it. It
+goes in the client's own settings, never in a chat message or a committed file. If it ends up in chat,
+tell the creator to treat it as exposed and replace it at the same page.
 
 **Your own client may ask before sending.** Many AI clients treat sending a newsletter as an outbound
 action and stop to ask the creator first — or, in an automatic mode, block it outright. When that happens
@@ -131,7 +134,7 @@ get the email tools after a reconnect or a new session, so the session that inst
 cannot report; reporting again later is harmless and is what makes the admin show 「已安裝」. Arguments:
 
 ```json
-{"skillName": "portaly-email-mcp", "version": "0.4.0"}
+{"skillName": "portaly-email-mcp", "version": "0.4.1"}
 ```
 
 `version` is this file's frontmatter `version` — use the literal value from the SKILL.md you are running.
