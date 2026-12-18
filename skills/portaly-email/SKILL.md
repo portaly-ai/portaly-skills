@@ -3,9 +3,9 @@ name: portaly-email
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.2.1
+version: 0.2.2
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
 description: "Help users send email (order receipts, sign-in codes, notifications, newsletters, promotions) from their own domain through Portaly's email API — API key setup, sending-domain verification, the sandbox, sending single, batch and scheduled emails, delivery status, quota, and testing bounces safely with the mailbox simulator. Trigger when the user wants their app to send email through Portaly, mentions Portaly Email, a pem_ key, sandbox.portaly.tw, or is troubleshooting a Portaly email that bounced, was rejected, or never arrived. Creating an email API key needs the Premium plan (頂級) or above."
 ---
 
@@ -117,7 +117,10 @@ and checks verification through the API:
    shell or script that reads the key from `.env` — never print it. Keep `data.id` for step 6. `409 HOST_ALREADY_BOUND` means it is already theirs — find it with
    `GET /api/email/domains`. `403 PREMIUM_REQUIRED` → send them to
    https://portaly.cc/admin/subscription. `409 HOST_TAKEN` → another Portaly account holds it;
-   pick another subdomain or contact Portaly.
+   pick another subdomain or contact Portaly. `403 ACCOUNT_DOMAIN_SUSPENDED` → another of their
+   domains is suspended for bounces or complaints, so no new domain can be bound until Portaly
+   restores it; don't retry — tell them to contact Portaly support. API sends from their other
+   domains keep working; the suspended one cannot send until it is restored.
 4. Hand over the DNS records from `data.dnsRecords`: three DKIM `CNAME`s, then an `MX` and a `TXT`
    for the MAIL FROM subdomain (SPF), then the optional DMARC `TXT` (`optional: true`).
    - Find their DNS provider first (`dig +short NS example.com` — the nameservers name it) and give
