@@ -260,7 +260,9 @@ canceling twice is fine. `404 EMAIL_NOT_FOUND`; `409 EMAIL_NOT_CANCELABLE` once 
   `https://portaly.cc/admin/email/domains`; after that Portaly rechecks on its own when the API sends
   from it or lists domains.
 - `POST` errors: `400 INVALID_BODY` / `INVALID_HOST` / `RESERVED_HOST`; `403 PREMIUM_REQUIRED` /
-  `DOMAIN_LIMIT_REACHED`; `409 HOST_ALREADY_BOUND` (already yours) / `HOST_TAKEN` (another account's).
+  `DOMAIN_LIMIT_REACHED` / `ACCOUNT_DOMAIN_SUSPENDED` (another domain on the account is suspended;
+  no new domain until Portaly restores it — contact support); `409 HOST_ALREADY_BOUND` (already
+  yours) / `HOST_TAKEN` (another account's).
 
 ---
 
