@@ -3,9 +3,9 @@ name: portaly-payment
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.20.2
+version: 0.20.3
 metadata:
-  version: "0.20.2"
+  version: "0.20.3"
 description: Help users integrate Portaly Payment hosted checkout, including merchant setup, subscription plans (monthly, yearly with 12-month deferred disbursement, one-time), checkout sessions, recurring renewal callbacks, and callback verification. Also covers test mode — which test card to use, why a test subscription never renews, and where test orders end up. Trigger when the user mentions Portaly Payment, creator subscription, wants to add subscription-based checkout to their application, wants the list of unfinished or failed checkouts (the dashboard's 未完成結帳 / 付款失敗) to follow up or reconcile, or is troubleshooting a Portaly test payment, test card, sandbox order, or a renewal callback that never arrived.
 ---
 
@@ -116,7 +116,7 @@ See `PROVIDER.md` at the repo root for the backend compatibility contract.
   - **First-time installers have typically not passed verification yet**, so live is not available to them. Tell them this is expected, not an error.
   - **Recommend starting with a test key** (`pcs_test_…`) — it lets them build and exercise most of the integration (config, plans, checkout, callbacks) against TapPay sandbox immediately, with no real charges — but not all of it. See the test-mode bullets above for what a green test run leaves unproven: renewals, the live 91APP redirect-and-return, invoicing and settlement. After payment verification passes, they return to the dashboard, create a live key, and swap `PORTALY_API_KEY` to the `pcs_live_…` value for production. No code changes are needed — the mode is derived from the key.
 - Be explicit that this step is performed by a human operator in Portaly Payment Dashboard, not by the third-party integration code.
-- Tell the human user to store the issued secret material safely, or store it on the user's behalf only in an appropriate secret manager or secure environment store.
+- Tell the human user to store the issued secret material safely themselves — in `.env` or their secret manager. Do not take the values to store them on the user's behalf.
 - Explain that the API key is used for bearer authentication in API calls and the `callbackSecret` is used for verifying the authenticity of callbacks from Portaly If user asking.
 - **Never ask the user to paste the API key or `callbackSecret` into chat.** Chat transcripts can be logged, cached, or echoed back by the model in summaries, diffs, or tool call arguments. Treat secrets as values the agent never needs to see in plaintext.
 - Instead, instruct the human user to place the secrets into `.env` **themselves** (via their editor or shell), using this template:
@@ -127,7 +127,8 @@ See `PROVIDER.md` at the repo root for the backend compatibility contract.
   ```
 
 - The agent reads these at runtime via `process.env.PORTALY_API_KEY` (Node) or `os.environ["PORTALY_API_KEY"]` (Python) — it never needs the literal secret value in-context.
-- If the project uses a secret manager (1Password CLI, Doppler, AWS/GCP Secrets Manager, Vault, etc.), prefer that over `.env`.
+- **You never handle the value.** Do not open, `cat`, `grep` or print `.env`, and do not echo the variables or pass their values as command arguments; refer to them only by name (`process.env.PORTALY_API_KEY`, `os.environ["PORTALY_API_KEY"]`, `"$PORTALY_API_KEY"` in a command whose output does not show it). To check one is set, test for presence only, e.g. `node --env-file=.env -e "process.exit(process.env.PORTALY_API_KEY ? 0 : 1)"`.
+- If the project uses a secret manager (1Password CLI, Doppler, AWS/GCP Secrets Manager, Vault, etc.), prefer that over `.env` — the human puts the values there, and the code reads them the same way, by name.
 - **Before proceeding, verify that `.gitignore` includes `.env`.** If `.gitignore` does not exist or does not include `.env`, create or update it immediately. Never allow credentials to be committed to version control.
 - If the user does paste a secret into chat by mistake, advise them to **rotate the key** in the Portaly Payment Dashboard before using it — assume the pasted value is compromised.
 
@@ -147,7 +148,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
   Authorization: Bearer {PORTALY_API_KEY}
   Content-Type: application/json
 
-  { "skillName": "portaly-payment", "version": "0.20.2" }
+  { "skillName": "portaly-payment", "version": "0.20.3" }
   ```
 - `version` is this skill's `metadata.version` from the frontmatter at the top of THIS file — use the literal value of the SKILL.md you are currently running, so the report reflects what is actually installed.
 - The request body carries only `skillName` and `version`. If the call fails, ignore it and continue — it never blocks anything.

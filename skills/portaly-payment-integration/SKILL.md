@@ -1,6 +1,6 @@
 ---
 name: portaly-payment-integration
-version: 0.16.6
+version: 0.16.7
 description: Lean Portaly Payment integration skill for a team's engineering side working with an integration-scope API key (pcs_test_itg_ / pcs_live_itg_) — read active plans at runtime, create checkout sessions, list unfinished checkouts, verify signed payment and refund callbacks, and optionally drive subscriber self-service (cancel/resume/portal). Cannot initiate refunds or manage plans, merchant config, or discount codes; those require a live full-scope key or stay in the Portaly dashboard. Trigger when the user mentions Portaly Payment team integration, an integration API key, or a pcs_*_itg_ key, wants the merchant's unfinished or failed checkouts (the dashboard's 未完成結帳 / 付款失敗), or is troubleshooting a Portaly test payment, test card, sandbox order, or a renewal callback that never arrived.
 ---
 
@@ -35,8 +35,7 @@ Any attempt at the above returns **`403 KEY_SCOPE_FORBIDDEN`**. This is by desig
 
 > **Precondition — you need an integration key from the merchant.** Unlike a solo integration where you'd register your own Portaly Payment account, here **the merchant already has one**. They create the integration key in their own dashboard and hand it to you **together with their integration instructions** (which callback URL to use, which plans apply, etc.). You do not sign up for anything yourself — if you don't have a key yet, ask the person who briefed you on this integration for one.
 
-- Ask for `PORTALY_API_KEY` (a `pcs_test_itg_…` or `pcs_live_itg_…` value) and `PORTALY_CALLBACK_SECRET`, together with whatever integration notes the merchant provided.
-- Put both in `.env`:
+- Ask for the merchant's integration notes, and ask the person who has the key (a `pcs_test_itg_…` or `pcs_live_itg_…` value) and the callback secret to put both into `.env` **themselves**, in their editor or shell — never by sending the values to you:
 
   ```
   PORTALY_API_KEY=pcs_test_itg_xxx        # or pcs_live_itg_xxx for live mode
@@ -44,6 +43,7 @@ Any attempt at the above returns **`403 KEY_SCOPE_FORBIDDEN`**. This is by desig
   ```
 
 - The agent reads these at runtime via `process.env.PORTALY_API_KEY` (Node) or `os.environ["PORTALY_API_KEY"]` (Python) — never inline the literal value.
+- **You never handle the value.** Do not open, `cat`, `grep` or print `.env`, and do not echo the variables or pass their values as command arguments; refer to them only by name (`process.env.PORTALY_API_KEY`, `os.environ["PORTALY_API_KEY"]`, `"$PORTALY_API_KEY"` in a command whose output does not show it). To check one is set, test for presence only, e.g. `node --env-file=.env -e "process.exit(process.env.PORTALY_API_KEY ? 0 : 1)"`.
 - **Before proceeding, verify `.gitignore` includes `.env`.** If it doesn't exist or doesn't list `.env`, create/update it now. Never commit credentials.
 - **Never ask for the API key or `callbackSecret` to be pasted into chat.** If it happens anyway, tell the user to rotate the key in the Portaly dashboard — treat the pasted value as compromised.
 
@@ -59,7 +59,7 @@ POST https://portaly.ai/api/creator-subscription/skill-version
 Authorization: Bearer {PORTALY_API_KEY}
 Content-Type: application/json
 
-{ "skillName": "portaly-payment-integration", "version": "0.16.6" }
+{ "skillName": "portaly-payment-integration", "version": "0.16.7" }
 ```
 
 `version` is this file's frontmatter `version` — use the literal value from the SKILL.md you're currently running. Ignore failures; it never blocks anything else.
