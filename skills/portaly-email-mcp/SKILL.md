@@ -85,7 +85,8 @@ Add it in whatever client you are running in:
 
 - **Claude Code:** `claude mcp add --transport http portaly https://portaly.cc/mcp`, then have the creator
   run `/mcp` and pick `portaly` to sign in.
-- **Cursor:** add to `.cursor/mcp.json` (or the global `~/.cursor/mcp.json`):
+- **Cursor:** add to `.cursor/mcp.json` (or the global `~/.cursor/mcp.json`). On the token fallback below,
+  the creator edits this file themselves, and once it holds a token you do not open it:
   ```json
   { "mcpServers": { "portaly": { "url": "https://portaly.cc/mcp" } } }
   ```

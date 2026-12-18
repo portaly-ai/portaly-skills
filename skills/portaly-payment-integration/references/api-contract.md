@@ -160,7 +160,7 @@ Every failure returns `{ "error": string }`; business-rule failures also include
 | 400 | `INVALID_DISCOUNT_CODE` | The buyer-entered `discountCode` is invalid (see `reason`). | "That discount code can't be applied." Let them retry without it. |
 | 400 | `PER_CUSTOMER_LIMIT_REACHED` | The buyer-entered `discountCode` has hit its per-customer redemption cap for this buyer. | "That discount code can't be applied." Let them proceed without it — don't retry the same code for the same buyer. |
 | 403 | `KEY_SCOPE_FORBIDDEN` | You called refund, manual checkout completion, or a plan/config/discount **write** endpoint with this key. | This should not happen from a correctly-scoped integration — see "Out of Scope" below. Do not retry or attempt a workaround; ask the merchant to use the authorized path. |
-| 403 | `MERCHANT_INACTIVE` | The plan belongs to a Payment product the merchant has closed. | Never surface the code to the buyer. Tell the merchant the product is closed and ask for a key from an open one; don't retry. |
+| 403 | `MERCHANT_INACTIVE` | The plan belongs to a Payment product the merchant has closed. | Never surface the code to the buyer. Tell the merchant the product is closed; they create a key under an open one and replace the value in `.env` themselves. Don't retry. |
 | 401 | _(none)_ | Missing/invalid bearer token. | Server-side key problem — never surface to the buyer. |
 
 A best-practice plan-selection UI never shows a pay button for a plan that isn't `status: "active"` (query `GET …/plans?status=active` first), so `PLAN_INACTIVE` should only ever fire on a race.
