@@ -76,7 +76,7 @@ first.
 **Product Skill:**
 - API host: `https://portaly.ai`
 - Uses the same Creator Subscription API Key (`pcs_live_*` / `pcs_test_*`) as the payment skill
-- Redirect-based hosted checkout: third party lists products on their own site → checkout redirects to Portaly's hosted page. Don't reintroduce the "same as Stripe Checkout" analogy — Portaly does not use Stripe, and it was removed from the skill deliberately
+- Redirect-based hosted checkout: third party lists products on their own site → checkout redirects to Portaly's hosted page. Don't compare it to another payment provider's hosted checkout — Portaly runs its own checkout on TapPay / 91APP, and such analogies were removed from the skill deliberately
 - Test mode is chosen by the API key, but the payment provider follows from it: `pcs_test_*` charges via TapPay on the checkout page, `pcs_live_*` hands off to 91APP and finishes on its callback. A digital-product `checkout.failed` callback carries `paymentProvider` accordingly — `checkout.completed` carries no provider field at all, and `paymentMethod` is a subscription-callback field, not a product one — and a test run never exercises the live redirect-and-return path
 - A test-mode order lands in a separate sandbox ledger, which is off the settlement chain: no buyer email, no invoice, no revenue/payout, no commission, no review invite. It *is* listed and refundable in the Payment admin once the orders table's Live/Test toggle is set to Test (there is no "test tab" — the page's tabs are Subscriptions and Orders) — that distinction matters, and the skills state it explicitly
 - Always price from `effectivePrice` (handles sale / countdown / free), never `sale ?? price`
