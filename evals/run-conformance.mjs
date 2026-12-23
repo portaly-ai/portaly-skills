@@ -201,6 +201,46 @@ function checkRefundContractDocumentation() {
   console.log("PASS refund contract documentation");
 }
 
+// portaly-overview is where an agent decides which skill to install, and new
+// skills have landed without a route there, leaving agents steered to the
+// wrong one. Its guardrail also promises every `/api/...` path it names is real.
+function checkOverviewCoverage() {
+  const apiPath = /\/api\/[\w\-/{}]+/g;
+  const normalize = (p) => p.replace(/\{[^}]*\}/g, "{}");
+  const overview = fs.readFileSync(skillPath("portaly-overview", "SKILL.md"), "utf8");
+  const documented = new Set();
+
+  for (const skillName of skillNamesOnDisk()) {
+    if (skillName === "portaly-overview") continue;
+    assert.match(
+      overview,
+      new RegExp(`--skill ${skillName}$`, "m"),
+      `portaly-overview: no install route to ${skillName}`
+    );
+    const referencesDir = skillPath(skillName, "references");
+    const docs = [skillPath(skillName, "SKILL.md")];
+    if (fs.existsSync(referencesDir)) {
+      for (const file of fs.readdirSync(referencesDir)) {
+        if (file.endsWith(".md")) docs.push(path.join(referencesDir, file));
+      }
+    }
+    for (const doc of docs) {
+      for (const [p] of fs.readFileSync(doc, "utf8").matchAll(apiPath)) {
+        documented.add(normalize(p));
+      }
+    }
+  }
+
+  for (const [p] of overview.matchAll(apiPath)) {
+    assert.ok(
+      documented.has(normalize(p)),
+      `portaly-overview: ${p} is not documented by any other skill`
+    );
+  }
+
+  console.log("PASS overview coverage");
+}
+
 function requestedRuntimes(runtime) {
   return runtime === "all"
     ? ["node", "webcrypto", "python", "go"]
@@ -329,6 +369,7 @@ function main() {
   checkSkillVersionConsistency();
   checkFrontmatterParses();
   checkRefundContractDocumentation();
+  checkOverviewCoverage();
   checkFixtureSafety(runtime);
   for (const skillName of skillNames) {
     runSkillConformance(skillName, runtime);
