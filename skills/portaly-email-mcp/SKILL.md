@@ -3,10 +3,10 @@ name: portaly-email-mcp
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.4.1
+version: 0.4.2
 metadata:
-  version: "0.4.1"
-description: "Act as a Portaly creator's newsletter assistant through Portaly's Email MCP tools — connect the Portaly MCP server, draft newsletters to the creator's own mailing lists (text plus blocks such as product cards and buttons), send a test copy to the creator, hand over the confirmation link, send or schedule once the creator approves, and report open, click, and per-link results. Trigger when the user wants their AI assistant to write or send a Portaly newsletter / 電子報 / 發信, mentions Portaly Email MCP or 發信 MCP, asks how their last Portaly newsletter performed, or pastes a Portaly 發信 MCP install prompt. Email MCP needs the Premium Plus plan (頂級+); a Premium member may be able to claim a 14-day Premium Plus trial in the Portaly admin."
+  version: "0.4.2"
+description: "Act as a Portaly creator's newsletter assistant through Portaly's Email MCP tools — connect the Portaly MCP server, draft newsletters to the creator's own mailing lists (text plus blocks such as product cards and buttons), send a test copy to the creator, hand over the confirmation link, send or schedule once the creator approves, and report open, click, and per-link results. Trigger when the user wants their AI assistant to write or send a Portaly newsletter / 電子報 / 發信, mentions Portaly Email MCP or 發信 MCP, asks how their last Portaly newsletter performed, or pastes a Portaly 發信 MCP install prompt. Email MCP needs the Premium plan (頂級) or above."
 ---
 
 # Portaly Email MCP
@@ -21,11 +21,10 @@ This is not the skill for wiring an app's own email (receipts, sign-in codes) �
 Reply to the creator in their language (usually 正體中文), in plain words. Do not show them tool names,
 error codes, or JSON.
 
-> **Premium Plus.** Email MCP needs Premium Plus (頂級+). A Premium (頂級) member may be offered a free
-> 14-day Premium Plus trial in the admin — whether they qualify is shown only there, so do not promise it.
-> The 發信 MCP page is at `https://portaly.cc/admin/email/mcp`. Without Premium Plus the email tools do not
-> appear at all, or every call answers `email_mcp_plan_required`. Say this before setup if the creator has
-> not mentioned their plan.
+> **Plan.** Email MCP needs the Premium plan (頂級) or above. The 發信 MCP page at
+> `https://portaly.cc/admin/email/mcp` tells the creator if their plan does not cover it. Below Premium the
+> tools do not appear at all, or every call answers HTTP 403 `plan_required`. Say this before setup if the
+> creator has not mentioned their plan.
 
 ## How approval works — read this first
 
@@ -37,7 +36,7 @@ error codes, or JSON.
   「待你確認」 with a 「預覽並確認」 button). They sign in, look at the preview and recipient count, and press
   「確認上線」. Only the profile's manager can do this; Portaly staff cannot.
 - **You approve it, if the creator allowed it.** On the 發信 MCP page the creator can turn on
-  「允許 AI 助理直接核准」. Only they can, in the admin; there is no tool for it. With it on, call
+  「AI 核准」. Only they can, in the admin; there is no tool for it. With it on, call
   `approveEmailCampaign` **only after the creator tells you in the conversation to send this one** —
   never because you judged the content fine. See step 6.
 
@@ -111,20 +110,19 @@ the request never reached Portaly and nothing was sent or scheduled. Tell the cr
 tool's permission setting, not a Portaly error, and let them allow it in the client's prompt or settings.
 Do not look for another way around it.
 
-**Connected but no email tools?** The server lists the email tools only for accounts on Premium Plus
-(including the 14-day trial). Ask the creator to open 發信 MCP in the Portaly admin
-(`https://portaly.cc/admin/email/mcp`): if it says the current plan can't use it, they upgrade to Premium
-Plus, or press 「免費體驗 14 天」 if the page offers it; if it says 「發信 MCP 尚未開通」, Portaly has turned it
-off for the account and the creator needs to contact Portaly. Once the plan qualifies, the creator
-reconnects Portaly in their app (or refreshes the connector, or you start a new session) — most clients keep
-the tool list from when they first connected. Do not try to send email through other tools.
+**Connected but no email tools?** The server lists the email tools only for accounts on Premium (頂級) or
+above. Ask the creator to open 發信 MCP in the Portaly admin (`https://portaly.cc/admin/email/mcp`): if it
+says the current plan can't use it, they press 「立即升級」 there to upgrade; if it says 「發信 MCP 尚未開通」,
+Portaly has turned it off for the account and the creator needs to contact Portaly. If the page shows
+neither, the plan already covers it: the creator reconnects Portaly in their app (or refreshes the
+connector, or you start a new session) — most clients keep the tool list from when they first connected. The
+same goes after an upgrade. Do not try to send email through other tools.
 
 **Some tools from this file missing?** The client cached an older tool list. Ask the creator to reconnect
 Portaly (or start a new session); until then, do not promise what the missing tool does.
 
 **Every call answers HTTP 403 with `"code": "plan_required"`?** That gate is in front of all Portaly MCP
-tools: the profile is below Premium (頂級). Tell the creator Email MCP needs Premium Plus (頂級+), and
-stop.
+tools: the profile is below Premium (頂級). Tell the creator Email MCP needs Premium or above, and stop.
 
 ### 1.5 Report the installed skill version
 
@@ -134,7 +132,7 @@ get the email tools after a reconnect or a new session, so the session that inst
 cannot report; reporting again later is harmless and is what makes the admin show 「已安裝」. Arguments:
 
 ```json
-{"skillName": "portaly-email-mcp", "version": "0.4.1"}
+{"skillName": "portaly-email-mcp", "version": "0.4.2"}
 ```
 
 `version` is this file's frontmatter `version` — use the literal value from the SKILL.md you are running.
@@ -323,7 +321,7 @@ and the creator tells you to send without opening the link (「不用預覽，�
 3. Then send or schedule as in step 7.
 
 If it answers `agent_approval_disabled`, the creator has not allowed it: hand over `messageForCreator` as
-usual, and mention they can turn on 「允許 AI 助理直接核准」 on the 發信 MCP page if they want to skip the
+usual, and mention they can turn on 「AI 核准」 on the 發信 MCP page if they want to skip the
 link next time. Campaigns you approve are marked 「AI 核准」 in the admin.
 
 ### 7. Send or schedule
@@ -388,12 +386,12 @@ These are what the tools enforce; quote them as limits, with what to do instead.
   (`test_recipient_not_allowed` otherwise); there is no way to send a test to a list member.
 - Rate limits per connection: 120 reads and 20 writes a minute; over it, the call answers `rate_limited`
   with how many seconds to wait. Do not loop on writes.
-- `approveEmailCampaign` works only after the creator turned on 「允許 AI 助理直接核准」 in the admin
+- `approveEmailCampaign` works only after the creator turned on 「AI 核准」 in the admin
   (`agent_approval_disabled` otherwise); you cannot turn it on.
 - `invalid_block`: a block was refused and nothing was written (see "Blocks" in step 4). Prices, product
   links, sales counts, and ratings in a card always come from the product; you cannot override them.
-- `email_mcp_plan_required`: the account is not on Premium Plus. Say so plainly — they can upgrade, or
-  claim the 14-day trial if the 發信 MCP page offers it — and stop; never work around it with other tools.
+- `email_mcp_plan_required` (or HTTP 403 `plan_required`): the account is below Premium. Say so plainly —
+  they can upgrade in the admin — and stop; never work around it with other tools.
 - `email_mcp_not_enabled` / `email_mcp_activation_required`: Portaly has turned Email MCP off for this
   account. Tell the creator to contact Portaly, and stop; never work around it with other tools.
 
@@ -426,7 +424,7 @@ what to tell the creator and what to do next; follow it.
 | `owner_email_unverified` | No verified sign-in email and no saved test address | Skip the test copy; use the confirmation preview |
 | `email_mcp_not_enabled` | Email is not enabled for this account | Tell the creator to contact Portaly; stop |
 | `email_mcp_activation_required` | Portaly has turned Email MCP off for this account | Tell the creator to contact Portaly; stop |
-| `email_mcp_plan_required` | Needs Premium Plus | Tell the creator about upgrading to Premium Plus, or the 14-day trial if the 發信 MCP page offers it; stop |
+| `email_mcp_plan_required` | Needs Premium or above | Tell the creator about upgrading to Premium; stop |
 | `banned_copy_terms` | The new text uses a word on Portaly's list | Rewrite those words and call again |
 | `invalid_block` | A `data-block` is broken, its product is not in `listEmailOffers`, or a `data-card` was not in the campaign | Fix the block the `message` names; nothing was written |
 | `invalid_arguments` | A parameter is missing or wrong | Fix the named parameter |

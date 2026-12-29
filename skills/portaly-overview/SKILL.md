@@ -1,6 +1,6 @@
 ---
 name: portaly-overview
-version: 0.4.0
+version: 0.4.1
 description: Orientation and navigation for what Portaly's open APIs can do — subscription payments, digital products, discount codes, buyer promotion, subscriber self-service, order/invoice queries and refunds, and email — plus an API catalog and where to find Portaly's API docs. Trigger when the user asks "what can Portaly do", "what APIs does Portaly have", wants a list or catalog of Portaly's APIs/endpoints, is evaluating Portaly's payment or product APIs before committing to an integration, is looking for Portaly API documentation, or is deciding which Portaly skill to install.
 ---
 
@@ -36,7 +36,7 @@ Portaly's open (third-party-facing) API surface currently covers:
 - **Buyer promotion** — let a creator's own buyers earn a commission for referring other buyers on a one-time plan. Portaly issues the referral link on its hosted purchase-complete page and owns the ledger, settlement and payout; the creator's site only remembers which link a buyer arrived with. Taiwan accounts only.
 - **Email** (Premium plan) — send the app's own receipts, sign-in codes, notifications and newsletters from the creator's verified domain; delivery status per recipient and remaining quota.
 
-Outside the HTTP API, **Email MCP** (Premium Plus plan) lets a creator's own AI assistant draft, test and — once the creator approves — send newsletters to the mailing lists they collected on Portaly, through Portaly's MCP server (`https://portaly.cc/mcp`). No code and no API key: the creator signs in.
+Outside the HTTP API, **Email MCP** (Premium plan) lets a creator's own AI assistant draft, test and — once the creator approves — send newsletters to the mailing lists they collected on Portaly, through Portaly's MCP server (`https://portaly.cc/mcp`). No code and no API key: the creator signs in.
 
 Payments, products and promotion are exposed under two API key prefixes (`pcs_live_*` / `pcs_test_*`) — one full-scope key covers all of them. A merchant can also hand an engineer an integration-scope key (`pcs_live_itg_*` / `pcs_test_itg_*`): it reads plans, creates checkout sessions and manages existing subscriptions, but refunds, manual checkout completion, and changes to plans, merchant config or discount codes answer `403 KEY_SCOPE_FORBIDDEN`. Email is separate: it uses an email API key (`pem_*`) that cannot call payment endpoints, and a payment key cannot send email.
 
@@ -123,7 +123,7 @@ When this skill's summaries and those docs disagree, **the docs at `https://port
   ```bash
   npx skills add portaly-ai/portaly-skills --skill portaly-email
   ```
-- **`portaly-email-mcp`** — install when the creator wants their AI assistant itself to write and send newsletters to their Portaly mailing lists (no code to write). Needs the Premium Plus plan (頂級+); a Premium member may be offered a 14-day Premium Plus trial in the Portaly admin.
+- **`portaly-email-mcp`** — install when the creator wants their AI assistant itself to write and send newsletters to their Portaly mailing lists (no code to write). Needs the Premium plan (頂級) or above.
   ```bash
   npx skills add portaly-ai/portaly-skills --skill portaly-email-mcp
   ```
@@ -146,7 +146,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
   Authorization: Bearer {PORTALY_API_KEY}
   Content-Type: application/json
 
-  { "skillName": "portaly-overview", "version": "0.4.0" }
+  { "skillName": "portaly-overview", "version": "0.4.1" }
   ```
 - `version` is this skill's `version` from the frontmatter at the top of THIS file — use the literal value of the SKILL.md you are currently running, so the report reflects what is actually installed.
 - The request body carries only `skillName` and `version`. If the call fails, ignore it and continue — it never blocks anything.
