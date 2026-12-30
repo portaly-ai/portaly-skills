@@ -49,7 +49,7 @@ In the hosted flow, Portaly handles:
   - `creator_subscription.payment.failed` on a failed renewal charge (carries `failureCount`, `failureReason`, `nextRetryAt`, `willCancel`). Sent on every failed attempt; after 3 consecutive failures the subscription is canceled and `creator_subscription.canceled` is also sent. An unknown outcome from 91APP (maintenance, 5xx, timeout, lost response) is not a failed attempt: Portaly resends the identical charge with the same idempotency key for up to 45 minutes, so the buyer cannot be charged twice. If the outcome is still unknown after that, the renewal pauses until Portaly reconciles it with 91APP by hand, without sending `payment.failed`; a charge confirmed that way may arrive without a callback, so poll the subscription if a renewal looks stuck.
 - These renewal callbacks go to the subscription's `subscriptionCallbackUrl` if set, otherwise to the checkout `callbackUrl`. See `api-contract.md` → Signed Callback for payloads.
 - Merchants that prefer pull-based reconciliation can instead poll `GET /api/creator-subscription/subscriptions/{id}` and watch `status`, `nextBillingAt`, `lastChargedAt`, and `failureCount`.
-- **Dynamic pricing plans** (`pricingType: 'dynamic'`) are always `one-time` and do not auto-renew. Each payment requires a new checkout session with an explicit `amount` between 60 and 100,000 TWD.
+- **Dynamic pricing plans** (`pricingType: 'dynamic'`) are always `one-time` and do not auto-renew. Each payment requires a new checkout session with an explicit `amount`, a whole number between 60 and 100,000 TWD.
 
 ## Cancel And Resume Behavior
 

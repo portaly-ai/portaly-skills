@@ -204,8 +204,10 @@ function checkRefundContractDocumentation() {
 // Portaly rejects a price outside 60–100,000 TWD itself, identically in test and
 // live mode. Without the range in the docs, integrators read the error as a
 // payment provider's refusal. Checkout answers 422; writing a plan answers 400.
+// A missing, zero, negative, or fractional checkout amount is a 400 without a code,
+// so a buyer who types 0 never triggers the PLAN_AMOUNT_OUT_OF_RANGE branch.
 function checkAmountRangeDocumentation() {
-  const range = "between 60 and 100,000 TWD";
+  const range = "a whole number between 60 and 100,000 TWD";
   const checkoutError = "`422 PLAN_AMOUNT_OUT_OF_RANGE`";
   const planError = "`400 PLAN_AMOUNT_OUT_OF_RANGE`";
   const requiredTerms = {
@@ -228,6 +230,11 @@ function checkAmountRangeDocumentation() {
       fs.readFileSync(skillPath(skillName, "references/api-contract.md"), "utf8"),
       /^\| 422 \| `PLAN_AMOUNT_OUT_OF_RANGE` \|.*Dynamic.*Fixed.*Do not retry/m,
       `${skillName}: error table must cover PLAN_AMOUNT_OUT_OF_RANGE for both pricing types`
+    );
+    assert.match(
+      fs.readFileSync(skillPath(skillName, "references/api-contract.md"), "utf8"),
+      /^\| 400 \| _\(none\)_ \|.*zero, negative, or not a whole number/m,
+      `${skillName}: error table must cover the code-less 400 for an invalid dynamic amount`
     );
   }
 

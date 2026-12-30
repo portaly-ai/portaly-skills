@@ -91,7 +91,7 @@ Use this when the buyer is ready to go to Portaly hosted checkout.
   - `Content-Type: application/json`
 - Request fields:
   - `planId`: required, Portaly plan id
-  - `amount`: **required** for dynamic pricing plans, between 60 and 100,000 TWD inclusive (same range in test and live mode, checked before any discount is applied); outside it the call returns `422 PLAN_AMOUNT_OUT_OF_RANGE`, and leaving it out returns a `400`. Ignored for fixed pricing plans
+  - `amount`: **required** for dynamic pricing plans, a whole number between 60 and 100,000 TWD inclusive (same range in test and live mode, checked before any discount is applied). A whole number above zero but outside the range returns `422 PLAN_AMOUNT_OUT_OF_RANGE`; leaving `amount` out, or sending zero, a negative number, or a fraction, returns a `400` with no `code`. Fixed pricing plans charge the plan price and ignore `amount`, so leave it out there
   - `callbackUrl`: merchant callback endpoint, **must use HTTPS**. Receives `creator_subscription.checkout.completed`, and — unless `subscriptionCallbackUrl` is set — the recurring renewal and lifecycle callbacks too
   - `subscriptionCallbackUrl`: optional. When set, recurring renewal/lifecycle callbacks go here instead; falls back to `callbackUrl` when empty
   - `successRedirectUrl`: optional merchant success page
@@ -160,6 +160,7 @@ Every failure returns `{ "error": string }`; business-rule failures also include
 | 422 | `PLAN_AMOUNT_OUT_OF_RANGE` | The price is outside 60–100,000 TWD. Dynamic pricing plan: the `amount` you sent. Fixed pricing plan: the price stored on the plan, so it has stopped taking new buyers (existing subscriptions keep renewing) and sending an `amount` changes nothing. | Dynamic: "Please enter an amount between NT$60 and NT$100,000." Create the session again with the corrected `amount`. Fixed: "This plan is not available right now." Tell the merchant to adjust the plan's price in the Portaly dashboard. Do not retry the same request. |
 | 400 | `INVALID_DISCOUNT_CODE` | The buyer-entered `discountCode` is invalid (see `reason`). | "That discount code can't be applied." Let them retry without it. |
 | 400 | `PER_CUSTOMER_LIMIT_REACHED` | The buyer-entered `discountCode` has hit its per-customer redemption cap for this buyer. | "That discount code can't be applied." Let them proceed without it — don't retry the same code for the same buyer. |
+| 400 | _(none)_ | Dynamic pricing plan called without an `amount`, or with one that is zero, negative, or not a whole number; or malformed body. | Misconfiguration — log it; fix the request. |
 | 403 | `KEY_SCOPE_FORBIDDEN` | You called refund, manual checkout completion, or a plan/config/discount **write** endpoint with this key. | This should not happen from a correctly-scoped integration — see "Out of Scope" below. Do not retry or attempt a workaround; ask the merchant to use the authorized path. |
 | 403 | `MERCHANT_INACTIVE` | The plan belongs to a Payment product the merchant has closed. | Never surface the code to the buyer. Tell the merchant the product is closed; they create a key under an open one and replace the value in `.env` themselves. Don't retry. |
 | 401 | _(none)_ | Missing/invalid bearer token. | Server-side key problem — never surface to the buyer. |
