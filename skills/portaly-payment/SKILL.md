@@ -3,9 +3,9 @@ name: portaly-payment
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.20.3
+version: 0.20.4
 metadata:
-  version: "0.20.3"
+  version: "0.20.4"
 description: Help users integrate Portaly Payment hosted checkout, including merchant setup, subscription plans (monthly, yearly with 12-month deferred disbursement, one-time), checkout sessions, recurring renewal callbacks, and callback verification. Also covers test mode — which test card to use, why a test subscription never renews, and where test orders end up. Trigger when the user mentions Portaly Payment, creator subscription, wants to add subscription-based checkout to their application, wants the list of unfinished or failed checkouts (the dashboard's 未完成結帳 / 付款失敗) to follow up or reconcile, or is troubleshooting a Portaly test payment, test card, sandbox order, or a renewal callback that never arrived.
 ---
 
@@ -150,7 +150,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
   Authorization: Bearer {PORTALY_API_KEY}
   Content-Type: application/json
 
-  { "skillName": "portaly-payment", "version": "0.20.3" }
+  { "skillName": "portaly-payment", "version": "0.20.4" }
   ```
 - `version` is this skill's `metadata.version` from the frontmatter at the top of THIS file — use the literal value of the SKILL.md you are currently running, so the report reflects what is actually installed.
 - The request body carries only `skillName` and `version`. If the call fails, ignore it and continue — it never blocks anything.
@@ -174,10 +174,11 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
 - If any call answers `403` with `code: "MERCHANT_INACTIVE"`, the key belongs to a Payment product the creator has closed and can no longer sell. Don't retry. To keep selling, the creator creates a key under a product that is still open and replaces the value in `.env` (or their secret manager) themselves. The same key can still look up, cancel and refund the closed product's existing subscriptions and orders — see Bearer Auth in `references/api-contract.md` for the endpoints that keep working.
 - Use the Plan APIs to create or update the product basics that the human user wants to list on Portaly.
 - Confirm the plan name, description, amount, currency, billing period (`monthly`, `yearly`, or `one-time`), pricing type (`fixed` or `dynamic`), and status match the intended product.
+- **A fixed-price plan's `amount` must be between 60 and 100,000 TWD**, inclusive, in test and live mode alike. `POST /plans` and `PUT /plans/{planId}` answer `400 PLAN_AMOUNT_OUT_OF_RANGE` for a price outside it. Agree on a price inside the range with the human user; don't resend the same one.
 - **A new plan asks the buyer for a mobile number at checkout** (`collectPhone`, defaults to `true`) and will not take the payment without one. The number comes back as `customerPhone` on the completed callback and shows in the creator's order list and export. Ask the human user whether they need it — if not, create the plan with `collectPhone: false`, or turn it off later with `PUT /plans/{planId}`. Plans created before 2026-09 do not ask unless the creator turns it on.
 - **A plan can carry terms of service the buyer must accept before paying** — `termsOfService` (HTML, or plain text where each line becomes a paragraph) plus a `termsEnabled` switch, both on `POST /plans` and `PUT /plans/{planId}`. Ask the human user whether they want buyers to agree to anything (refund rules, usage terms) and write the text with them: it is their agreement with their buyers, so don't make up clauses. `termsEnabled: false` hides the terms but keeps the text so they can be switched back on; an empty string removes them; `null` or leaving a field out changes nothing. With a full-scope key, `GET /plans` returns the stored text and `termsEnabled` even while the terms are switched off. Changes reach only checkout sessions created afterwards. Terms belong to one plan — if you replace a plan with a new one (for example to change `billingPeriod`), set them on the new plan too.
 - **Yearly plans use 12-month deferred disbursement**: the buyer pays the full annual amount up front, but the creator's payout is released across 12 monthly installments (1/12 of net revenue per month). Refunds on a yearly order are **blocked once the first installment has been released**. Surface this trade-off to the human user before creating a yearly plan — it controls refund risk for the creator but means buyers cannot get any refund after that point.
-- For dynamic pricing plans: set `pricingType` to `dynamic` and `billingPeriod` to `one-time`. The amount is not set on the plan; instead, the caller passes `amount` when creating each checkout session.
+- For dynamic pricing plans: set `pricingType` to `dynamic` and `billingPeriod` to `one-time`. The amount is not set on the plan; instead, the caller passes `amount` when creating each checkout session, within the same 60–100,000 TWD range (step 4).
 - If the third party has its own product catalog, persist the Portaly `planId` together with the merchant's internal product or entitlement identifier.
 - AI Agent should ask the human user to provide a plan image, use the plan image upload API to upload the image to Portaly.
 - Treat the `checkoutUrl` returned by Portaly as authoritative. Do not reconstruct it from guessed domains.
@@ -206,6 +207,7 @@ Report this skill's version to Portaly so the merchant's dashboard can flag when
 - Create a checkout session before the buyer initiates payment.
 - Call `POST /api/creator-subscription/checkout-sessions` with `Authorization: Bearer {api_key}`.
 - Send `planId` and optional `successRedirectUrl`, `cancelRedirectUrl`, `callbackUrl`, `subscriptionCallbackUrl`, `merchantOrderNumber`, and string-keyed `metadata`.
+  - **For a dynamic pricing plan, `amount` is required and must be between 60 and 100,000 TWD**, inclusive, in test and live mode alike. Portaly itself rejects anything outside it with `422 PLAN_AMOUNT_OUT_OF_RANGE`; the request never reaches a payment provider. If the buyer types the amount, check the range before calling and show it next to the input. A fixed-price plan ignores `amount`, so there the same code means the plan's own price is out of range and the merchant has to change it. Don't retry the same request.
   - Point `cancelRedirectUrl` at a page that can start a new checkout (such as your pricing page): Portaly's hosted pages link back to it when the session expires or the buyer cannot finish, and the old session cannot be reused.
 - **If the buyer already signed in to the merchant's own product, skip making them re-enter anything**: send `customerEmail` + `customerName` to pre-fill the checkout form, and `emailVerified: true` to declare that the merchant already verified that email, which drops the emailed verification code. `emailVerified` is accepted **only** on this API-key-authenticated call — never from the buyer's browser — and is ignored without a non-blank `customerEmail`. The email field becomes read-only at checkout. See `references/api-contract.md` for the full field rules.
   - **Custom `metadata` keys are echoed into the signed callback body. Put your own data under the single `tracking` key as a JSON string — `metadata: { tracking: JSON.stringify({ … }) }` — which every adapter verifies. The Python and Go v1 adapters fail closed on any other key outside the committed schema (v1 sorts keys with JavaScript `localeCompare`, which those adapters cannot reproduce for arbitrary keys), and on an object under `tracking`, whose inner keys are checked the same way — so stringify it. For any other custom key, use a Node/WebCrypto receiver.**
