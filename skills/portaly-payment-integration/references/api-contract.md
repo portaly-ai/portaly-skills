@@ -91,7 +91,7 @@ Use this when the buyer is ready to go to Portaly hosted checkout.
   - `Content-Type: application/json`
 - Request fields:
   - `planId`: required, Portaly plan id
-  - `amount`: optional positive number. **Required** for dynamic pricing plans; ignored for fixed pricing plans
+  - `amount`: **required** for dynamic pricing plans, between 60 and 100,000 TWD inclusive (same range in test and live mode, checked before any discount is applied); outside it the call returns `422 PLAN_AMOUNT_OUT_OF_RANGE`, and leaving it out returns a `400`. Ignored for fixed pricing plans
   - `callbackUrl`: merchant callback endpoint, **must use HTTPS**. Receives `creator_subscription.checkout.completed`, and — unless `subscriptionCallbackUrl` is set — the recurring renewal and lifecycle callbacks too
   - `subscriptionCallbackUrl`: optional. When set, recurring renewal/lifecycle callbacks go here instead; falls back to `callbackUrl` when empty
   - `successRedirectUrl`: optional merchant success page
@@ -157,6 +157,7 @@ Every failure returns `{ "error": string }`; business-rule failures also include
 | --- | --- | --- | --- |
 | 422 | `PLAN_INACTIVE` | The plan was archived by the merchant between page load and checkout. | Friendly "this plan is no longer available" message. Re-fetch `GET /plans?status=active` and re-render. Do not retry the same call. |
 | 404 | `PLAN_NOT_FOUND` | `planId` does not exist for this merchant. | Misconfiguration (or the plan was removed) — log it. Recover like `PLAN_INACTIVE`: re-fetch `GET /plans?status=active`, re-render, and prompt the user to pick an available plan. Don't show the buyer a raw payment error; don't retry the same `planId`. |
+| 422 | `PLAN_AMOUNT_OUT_OF_RANGE` | The price is outside 60–100,000 TWD. Dynamic pricing plan: the `amount` you sent. Fixed pricing plan: the price stored on the plan, so it has stopped taking new buyers (existing subscriptions keep renewing) and sending an `amount` changes nothing. | Dynamic: "Please enter an amount between NT$60 and NT$100,000." Create the session again with the corrected `amount`. Fixed: "This plan is not available right now." Tell the merchant to adjust the plan's price in the Portaly dashboard. Do not retry the same request. |
 | 400 | `INVALID_DISCOUNT_CODE` | The buyer-entered `discountCode` is invalid (see `reason`). | "That discount code can't be applied." Let them retry without it. |
 | 400 | `PER_CUSTOMER_LIMIT_REACHED` | The buyer-entered `discountCode` has hit its per-customer redemption cap for this buyer. | "That discount code can't be applied." Let them proceed without it — don't retry the same code for the same buyer. |
 | 403 | `KEY_SCOPE_FORBIDDEN` | You called refund, manual checkout completion, or a plan/config/discount **write** endpoint with this key. | This should not happen from a correctly-scoped integration — see "Out of Scope" below. Do not retry or attempt a workaround; ask the merchant to use the authorized path. |

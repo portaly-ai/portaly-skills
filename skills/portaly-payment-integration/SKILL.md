@@ -1,6 +1,6 @@
 ---
 name: portaly-payment-integration
-version: 0.16.7
+version: 0.16.8
 description: Lean Portaly Payment integration skill for a team's engineering side working with an integration-scope API key (pcs_test_itg_ / pcs_live_itg_) — read active plans at runtime, create checkout sessions, list unfinished checkouts, verify signed payment and refund callbacks, and optionally drive subscriber self-service (cancel/resume/portal). Cannot initiate refunds or manage plans, merchant config, or discount codes; those require a live full-scope key or stay in the Portaly dashboard. Trigger when the user mentions Portaly Payment team integration, an integration API key, or a pcs_*_itg_ key, wants the merchant's unfinished or failed checkouts (the dashboard's 未完成結帳 / 付款失敗), or is troubleshooting a Portaly test payment, test card, sandbox order, or a renewal callback that never arrived.
 ---
 
@@ -61,7 +61,7 @@ POST https://portaly.ai/api/creator-subscription/skill-version
 Authorization: Bearer {PORTALY_API_KEY}
 Content-Type: application/json
 
-{ "skillName": "portaly-payment-integration", "version": "0.16.7" }
+{ "skillName": "portaly-payment-integration", "version": "0.16.8" }
 ```
 
 `version` is this file's frontmatter `version` — use the literal value from the SKILL.md you're currently running. Ignore failures; it never blocks anything else.
@@ -89,6 +89,7 @@ Content-Type: application/json
 ### 3. Create a checkout session
 
 - `POST /api/creator-subscription/checkout-sessions` with `planId`, `callbackUrl` (must be HTTPS), and optionally `successRedirectUrl` / `cancelRedirectUrl` / `metadata` / `discountCode` (pass through a buyer-entered code verbatim — never generate or manage codes yourself).
+  - **When the plan's `pricingType` is `dynamic`, also send `amount`**: required, between 60 and 100,000 TWD inclusive, in test and live mode alike. Portaly itself rejects anything outside the range with `422 PLAN_AMOUNT_OUT_OF_RANGE`; the request never reaches a payment provider. If the buyer types the amount, check the range before calling and show it next to the input. Fixed-price plans ignore `amount`.
   - Point `cancelRedirectUrl` at a page that can start a new checkout (such as your pricing page): Portaly's hosted pages link back to it when the session expires or the buyer cannot finish, and the old session cannot be reused.
   - Also optionally `profitSharingId` — the referral code a buyer arrived with when the merchant runs buyer promotion. Read it **server-side** from your own cookie; never accept it from the browser's request body, or anyone can claim someone else's sale. Unknown or mismatched codes are ignored and the checkout still completes — but **omit the field when you have no cookie value**: it must be 1–64 characters, so an empty string is a `400`, not a silent ignore.
 - If your users are already signed in to your product, also send `customerEmail` + `customerName` (pre-fills the checkout form) and `emailVerified: true` (drops the emailed verification code, because you already verified that email). Server-side only — the buyer-facing routes silently drop `emailVerified` (no error to handle), and it is ignored here without a non-blank `customerEmail`.
@@ -114,6 +115,7 @@ Content-Type: application/json
 
 - `422 PLAN_INACTIVE` — the plan was archived between page load and checkout. Show a friendly "no longer available" message, re-fetch `GET /plans?status=active`, and re-render. Don't retry the same call.
 - `404 PLAN_NOT_FOUND` — the `planId` doesn't exist for this merchant (misconfigured on your side, or the plan was removed). Log it, then recover the same way as `PLAN_INACTIVE`: re-fetch `GET /plans?status=active`, re-render the current plan list, and prompt the user to pick an available plan. Never show the buyer a raw payment error, and don't retry the same `planId`.
+- `422 PLAN_AMOUNT_OUT_OF_RANGE` — the price is outside 60–100,000 TWD. On a dynamic pricing plan it is the `amount` you sent: ask the buyer for an amount inside the range and create the session again. On a fixed-price plan it is the plan's own price, which you can't change with this key: tell the merchant to adjust it in the Portaly dashboard. Don't retry the same request.
 - `403 KEY_SCOPE_FORBIDDEN` — you (or a library) called the refund endpoint, manual checkout completion (`/complete`), or a plan/config/discount **write** endpoint with this key. **Do not retry. Do not attempt a workaround or use a different key you might have lying around.** Tell the user plainly: this key is for integration only; refunds require the merchant's live full-scope path, while plan, pricing, and discount-code changes go through the Portaly dashboard.
 - `403 MERCHANT_INACTIVE` — the key belongs to a Payment product the merchant has closed. Don't retry. Tell the user the product is closed; the merchant creates a key under a product that is still open, and whoever holds it replaces the value in `.env` (or the secret manager) themselves. Looking up an existing checkout session, listing and looking up subscriptions and orders, canceling a subscription, and creating a portal session still work with this key; resuming a subscription doesn't.
 - See `references/api-contract.md` → "Error responses" and "Out Of Scope For This Key" for the full table.
