@@ -35,7 +35,7 @@ npx skills update portaly-payment
 | **portaly-review** | Embed Portaly's hosted, verified-buyer review widget (Trustpilot-style rating badge) on your own site via a Portaly-hosted iframe — no API key needed | `embed Portaly reviews`, `review widget`, `show my ratings`, `Trustpilot-style badge`, `social proof from Portaly` |
 | **portaly-affiliate** | Let the creator's own buyers earn a commission for referring other buyers — switch promotion on for the product, set the one rate every eligible one-time plan shares, and capture the referral code on your own site; Portaly issues the link and owns the payout | `affiliate program`, `referral program`, `buyer promotion`, `分潤`, `推廣連結`, `聯盟行銷`, `推廣夥伴` |
 | **portaly-email** | Send your app's own email — receipts, sign-in codes, notifications, newsletters — from your verified domain: API key and domain setup, sandbox, single / batch / scheduled sends, delivery status, quota, and safe bounce testing | `Portaly Email`, `send email from my app`, `transactional email`, `newsletter`, `pem_ key`, `email bounced`, `寄信 API` |
-| **portaly-email-mcp** (Premium Plus) | Let your AI assistant write and send newsletters to the lists you collected on Portaly, through Portaly's MCP server: draft (with product cards, buttons, and other blocks), test copy to yourself, approve in the Portaly admin (or let the assistant approve when you say so), send now or schedule, and read open / click results, down to each link's clicks and orders | `Portaly Email MCP`, `發信 MCP`, `write my newsletter`, `send a newsletter to my list`, `電子報`, `how did my newsletter do` |
+| **portaly-email-mcp** | Let your AI assistant write and send newsletters to the lists you collected on Portaly, through Portaly's MCP server: draft (with product cards, buttons, and other blocks), test copy to yourself, approve in the Portaly admin (or let the assistant approve when you say so), send now or schedule, and read open / click results, down to each link's clicks and orders | `Portaly Email MCP`, `發信 MCP`, `write my newsletter`, `send a newsletter to my list`, `電子報`, `how did my newsletter do` |
 
 ## Portaly Overview
 
@@ -202,8 +202,6 @@ Sends your app's own email — order receipts, verification codes, password rese
 
 ## Portaly Email MCP
 
-> **Premium Plus.** Email MCP needs Premium Plus (頂級+). Premium members may be offered a 14-day Premium Plus trial in the Portaly admin.
-
 ```bash
 npx skills add portaly-ai/portaly-skills --skill portaly-email-mcp
 ```
@@ -218,7 +216,7 @@ Your AI assistant becomes your newsletter assistant. Instead of writing code, it
 - Send it once approved — now or at a time you choose — and report delivered / opened / clicked / unsubscribed, plus clicks per link and, for your products, page views, checkouts, orders, and revenue
 - Check how much email quota is left, and clean up drafts you no longer want
 
-**Prerequisites:** a Portaly account on Premium Plus (or its 14-day trial), with a sending address set up in the admin's email page. Connection status and the install prompt are under 發信 MCP at `https://portaly.cc/admin/email/mcp`.
+**Prerequisites:** a Portaly account on the Premium plan or above, with a sending address set up in the admin's email page. Connection status and the install prompt are under 發信 MCP at `https://portaly.cc/admin/email/mcp`.
 
 **Skill triggers:**
 - "Write this month's newsletter and send it to my subscribers"

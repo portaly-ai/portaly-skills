@@ -35,7 +35,7 @@ skills/
   portaly-email/              # Email API, separate pem_ key
     SKILL.md                  # Skill definition (entry point)
     references/               # API contract (endpoints, error codes, statuses, simulator)
-  portaly-email-mcp/          # Agent-operated newsletters over Portaly's MCP server (Premium Plus)
+  portaly-email-mcp/          # Agent-operated newsletters over Portaly's MCP server (Premium)
     SKILL.md                  # Skill definition (entry point; single-file, no references/scripts)
 evals/                        # Cross-skill contract runner and fresh-agent prompt corpus
 .github/workflows/            # Deterministic skill eval gate
@@ -108,7 +108,7 @@ first.
 
 **Email MCP Skill:**
 - Not an integration skill: the agent itself drafts and sends newsletters through the tools on `https://portaly.cc/mcp` (OAuth sign-in; `Authorization: Bearer mcp_ptly_…` token as fallback). Tools and their rules live in **portaly-vercel** `lib/mcp/emailTools.ts`
-- Gated by the plan only: Premium Plus, including the 14-day Premium Plus trial. Who may claim the trial is decided server-side, so the skill says the admin *may* offer it and never promises it. The per-account beta has been lifted; `email_mcp_activation_required` / `email_mcp_not_enabled` only fire if Portaly turns Email MCP back off. The server hides the email tools from `tools/list` when the account does not qualify, and every call re-checks (`email_mcp_plan_required` otherwise). Clients cache the tool list, so the skill tells the creator to reconnect after the plan changes
+- Gated by the plan only: Premium or above, the same bar as Portaly's MCP server as a whole, so below Premium the agent usually gets HTTP 403 `plan_required` before any email tool runs. The per-account beta has been lifted; `email_mcp_activation_required` / `email_mcp_not_enabled` only fire if Portaly turns Email MCP back off. The server hides the email tools from `tools/list` when the account does not qualify, and every call re-checks (`email_mcp_plan_required` otherwise). Clients cache the tool list, so the skill tells the creator to reconnect after the plan changes
 - Nothing reaches a list until the creator approves that exact version on the confirmation link (`submitForConfirmation` → 「確認上線」 in the admin). Any edit cancels the approval; `sendEmailCampaign` answers `approval_required`. The agent can never approve
 - Scheduling is `sendEmailCampaign` with `scheduledAt` (time zone required) and needs the same approval; the agent cannot change or cancel a schedule, and `deleteEmailCampaign` deletes drafts only. Test copies go only to the owner's sign-in email or the test addresses saved in the admin (`test_recipient_not_allowed` otherwise), so a test can never become an unapproved send
 - Visual blocks (product / support cards, buttons, callouts, dividers, social links) are written as `<div data-block='{JSON}'></div>`. The server stores them in the editor's `<div data-card>` format and fills a card's link, price, currency, rating, and sales from the product listed by `listEmailOffers`; the agent cannot set those. The card is a snapshot taken when the block is written, not refreshed at send time. Existing `data-card`s must be kept verbatim, and one the agent writes itself is refused (`invalid_block`). `getEmailCampaign` returns `blocks`, and for sending/sent campaigns per-link `links` with a product funnel
