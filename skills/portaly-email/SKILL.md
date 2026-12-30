@@ -3,9 +3,9 @@ name: portaly-email
 # Top-level `version` is what Portaly's skill-versions endpoint parses (its regex
 # is anchored to the start of a line, so it cannot read the indented
 # metadata.version). Keep the two in sync until that parser reads YAML.
-version: 0.2.2
+version: 0.2.3
 metadata:
-  version: "0.2.2"
+  version: "0.2.3"
 description: "Help users send email (order receipts, sign-in codes, notifications, newsletters, promotions) from their own domain through Portaly's email API — API key setup, sending-domain verification, the sandbox, sending single, batch and scheduled emails, delivery status, quota, and testing bounces safely with the mailbox simulator. Trigger when the user wants their app to send email through Portaly, mentions Portaly Email, a pem_ key, sandbox.portaly.tw, or is troubleshooting a Portaly email that bounced, was rejected, or never arrived. Creating an email API key needs the Premium plan (頂級) or above."
 ---
 
@@ -263,6 +263,7 @@ Every error is `{ "error": { "code", "message" } }`. Branch on `code`, never on 
 | `429 SEND_QUOTA_EXCEEDED` | **Not transient. Do not retry in a loop.** Alert a human (log at error level, notify); the creator buys more quota or waits for the reset (`monthlyResetsAt` from `GET /api/email/quota`; `null` means the reset is due but still pending, usually only minutes after midnight Asia/Taipei — not an error and not a date to parse; check again later). If `monthlyAllowance` is `0`, the plan has no monthly allowance (below Premium, e.g. after a downgrade): waiting for the reset does nothing — tell the creator to upgrade to Premium. |
 | `429 SANDBOX_DAILY_LIMIT_REACHED` | 50 sandbox emails a day; resets at midnight Asia/Taipei. |
 | `422 RECIPIENT_SUPPRESSED` | Every `to` address is on Portaly's suppression list (it hard-bounced, or several Portaly senders got spam complaints from it). Don't retry. Mark them invalid in your DB and ask a signed-in user for a new address; in signed-out flows (password reset) show the usual generic message so you don't reveal whether the account exists. |
+| `422 RECIPIENT_DOMAIN_UNDELIVERABLE` | No `to` address can receive this email, and at least one has a domain that does not exist or does not accept email — usually a typo such as `gmail.com.tw`. Nothing was sent. If the user is on the page, ask them to correct the address right away (sign-up and verification forms are where typos happen), then send again; don't retry the same address. |
 | `422 MESSAGE_REJECTED` | The mail service refused this message. The same key keeps answering this — fix it and send with a new key. |
 | `403 DOMAIN_NOT_ALLOWED` | The domain is not bound to this account, is a Portaly domain, or the key does not cover it (step 2; the 系統信件 page lists each key's domains). Surface it to the creator, don't retry. |
 | other `403 DOMAIN_*` | Setup problem — see step 2. Surface it to the creator, don't retry. |
@@ -280,8 +281,10 @@ Webhooks are **not available yet**. Run a periodic job (e.g. every 10–15 minut
 problems with `GET /api/email/emails?recipientStatus=bounced,complained&startDate=…`, paging with
 `startAfter=<pagination.nextCursor>`. `startDate` filters on when the email was created, and
 complaints can arrive days later, so look back about 7 days each run. If the app uses `scheduledAt`
-or batches, also list `recipientStatus=failed,quota_exceeded,domain_limited,suppressed`: those are
-checked when they come due, and a blocked one only shows up here.
+or batches, or puts several recipients in one email, also list
+`recipientStatus=failed,quota_exceeded,domain_limited,suppressed`: scheduled and batched emails are
+checked when they come due, and an email to several people still goes to the others when one is
+skipped, so those recipients only show up here.
 
 `GET /api/email/emails/{id}` shows one email's recipients — fine for a handful, but reads share 120
 requests per minute per key with listing and quota, so polling every email individually breaks down
@@ -293,6 +296,11 @@ once the app sends more than a few dozen a minute.
   them** — record it and stop sending them anything optional yourself.
 - `suppressed` — Portaly skipped this address because it is on Portaly's suppression list (an earlier
   hard bounce, or spam complaints to several Portaly senders). Suppressed recipients do not use quota.
+- `failed` — nothing reached this recipient. The usual cause is an address whose domain does not exist
+  or does not accept email (a typo such as `gmail.com.tw`): Portaly skips it, does not charge quota,
+  and still sends to the other recipients. Ask the user for the correct address. When the email's own
+  `status` is `failed`, it can also mean the mail service rejected the message, or a scheduled or
+  batched one could no longer be sent.
 - `soft_bounced` — a temporary failure (mailbox full, server down) after retries. No action unless it
   keeps happening for the same address.
 - `delivered` means the receiving server accepted it; whether it landed in spam is not visible.

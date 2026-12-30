@@ -100,14 +100,16 @@ Optional fields may be omitted or sent as `null`. An empty string in an optional
 Responses:
 
 - `200 { "data": { "id": "emsg_…" } }` — handed to the mail service.
-- `202 { "data": { "id": "emsg_…" } }` — scheduled. Quota, suppressions and the bounce limit are
-  checked when it comes due; if it is blocked then, the email's `status` becomes `failed`.
-  `recipients[].status` shows `quota_exceeded` / `domain_limited` / `suppressed` for those reasons;
-  anything else (the domain or key could no longer send, or it came due more than 6 hours late) is
-  plain `failed`.
+- `202 { "data": { "id": "emsg_…" } }` — scheduled. Quota, suppressions, recipient domains
+  and the bounce limit are checked when it comes due; if it is blocked then, the email's `status`
+  becomes `failed`. `recipients[].status` shows `quota_exceeded` / `domain_limited` / `suppressed` for
+  those reasons; anything else (no `to` address could receive email, the domain or key could no
+  longer send, or it came due more than 6 hours late) is plain `failed`.
 - Sending rules: quota is charged per recipient it is sent to; if it does not cover everyone nothing
   is sent. Suppressed recipients are dropped (`suppressed`, not charged) and the rest are sent; if
-  every `to` is suppressed, nothing is sent.
+  every `to` is suppressed, nothing is sent. Recipients whose domain does not exist or does not
+  accept email are dropped the same way (`failed`, not charged). When DNS gives no clear answer the
+  email is sent.
 
 | Status | `code` | What to do |
 |---|---|---|
@@ -122,6 +124,7 @@ Responses:
 | 403 | `HARD_BOUNCE_LIMIT_REACHED` | The domain hit today's hard-bounce limit; usually suspended at the next check. |
 | 409 | `IDEMPOTENCY_KEY_IN_USE` | First attempt still in flight, or it answered `502` and the outcome is not known yet. Retry with the same key for up to about 10 minutes, never forever; still `409` means it most likely never went out — find it with `GET /emails?status=unknown&tag=ref:<key>`, then alert or resend with a new key (small duplicate risk). |
 | 422 | `RECIPIENT_SUPPRESSED` | Every `to` is on Portaly's suppression list (hard bounce, or spam complaints to several Portaly senders); nothing sent. |
+| 422 | `RECIPIENT_DOMAIN_UNDELIVERABLE` | No `to` can receive this email, and at least one has a domain that does not exist or does not accept email (usually a typo); nothing sent. Ask for the correct address and send again — the same `Idempotency-Key` still works. |
 | 422 | `MESSAGE_REJECTED` | Rejected by the mail service. The same key keeps answering this — fix the message and use a new key. |
 | 422 | `ATTACHMENT_DOWNLOAD_FAILED` | An attachment URL did not answer 200 in time. |
 | 429 | `SEND_QUOTA_EXCEEDED` | Quota does not cover every recipient. Not transient — alert; `monthlyResetsAt` in `GET /quota` says when the monthly allowance comes back (`null` while a due reset is still pending; check again later). If `monthlyAllowance` is `0` (below Premium, e.g. after a downgrade), no reset brings it back: upgrade to Premium. |
@@ -203,13 +206,13 @@ Email `status` — whether it was handed to the mail service:
 | `soft_bounced` | Still failing after retries (mailbox full, server down) |
 | `suppressed` | Skipped: the address is on Portaly's suppression list (hard bounce, or spam complaints to several Portaly senders). Not charged |
 | `complained` | Marked as spam. Portaly does not stop your later API email to this address — stop it yourself |
-| `failed` | Rejected (content), or the email was blocked when it came due |
+| `failed` | Skipped: the address's domain does not exist or does not accept email (not charged); or rejected (content), or the email was blocked when it came due |
 | `quota_exceeded` | A scheduled/batched email came due with no quota left |
 | `domain_limited` | A scheduled/batched email came due after the domain hit today's bounce limit |
 
 - Addresses are masked. Recipients are returned in the order you sent them — match by position.
 - `openedAt` / `clickedAt` are per email: everyone gets the same tracking pixel and links.
-- `recipientCount` counts distinct recipients including suppressed ones; quota is charged only for
+- `recipientCount` counts distinct recipients including skipped ones; quota is charged only for
   the ones it was sent to.
 
 ---
@@ -317,8 +320,8 @@ canceling twice is fine. `404 EMAIL_NOT_FOUND`; `409 EMAIL_NOT_CANCELABLE` once 
   again later (hourly is plenty — reads share the 120/min limit) instead of polling. Check for `null`
   before parsing it (`new Date(null)` is 1970).
 - Charged per recipient when the email is handed to the mail service — bounces still count,
-  suppressed recipients do not. Shared with broadcasts sent from the admin. Sandbox email only counts
-  against `sandboxRemainingToday`.
+  skipped recipients (`suppressed`, or an undeliverable domain) do not. Shared with broadcasts sent
+  from the admin. Sandbox email only counts against `sandboxRemainingToday`.
 
 ---
 
