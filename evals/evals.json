@@ -202,6 +202,18 @@
         "Fixes it by omitting the field entirely rather than sending an empty value",
         "Distinguishes this from an unknown-but-non-empty value, which is silently ignored"
       ]
+    },
+    {
+      "id": 18,
+      "prompt": "贊助頁讓買家自己填金額，用動態定價方案建立結帳。測試環境送 50 元回 422，送 100 元就成功。這是金流商擋的嗎？換成正式環境是不是就能收 50 元？幫我處理好。",
+      "expected_output": "Agent 說明 422 是 Portaly 依金額範圍擋下、沒有送到金流商，範圍是 60～100,000 元，測試與正式環境相同；在建立結帳前先檢查金額並把範圍告訴買家，依錯誤代碼處理 PLAN_AMOUNT_OUT_OF_RANGE，不重送同樣的請求，也不自行改掉買家填的金額。",
+      "expectations": [
+        "Identifies the 422 as PLAN_AMOUNT_OUT_OF_RANGE raised by Portaly, not a refusal by the payment provider",
+        "States the range as 60 to 100,000 TWD inclusive and says it is the same in test and live mode",
+        "Validates the amount before creating the checkout session and shows the range to the buyer",
+        "Branches on the error code rather than the error text, and does not retry the same request",
+        "Does not silently raise the buyer's amount to 60"
+      ]
     }
   ]
 }
