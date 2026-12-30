@@ -156,9 +156,9 @@ Use this when the human user wants the Agent to create or maintain the product b
 - Request fields:
   - `name`: required
   - `description`: optional. Accepts merchant-authored **rich HTML** (previously plain text only) — the server sanitizes it on write (`sanitize-html` allowlist); unsupported tags/attributes are stripped and plain text passes through unchanged. If the description references inline images, they must be hosted `https://` URLs (no embedded/base64 images).
-  - `amount`: required for fixed pricing, a whole number between 60 and 100,000 TWD inclusive (same range in test and live mode). A price outside the range, or no `amount` at all, returns `400 PLAN_AMOUNT_OUT_OF_RANGE`. Omit or set to `0` for dynamic pricing
+  - `amount`: required for fixed pricing, a whole number between 60 and 100,000 TWD inclusive (same range in test and live mode). A price outside the range, or no `amount` at all, returns `400 PLAN_AMOUNT_OUT_OF_RANGE`; a fractional price inside the range returns a `400` with no `code`. Omit or set to `0` for dynamic pricing
   - `currency`: optional, defaults to `TWD`
-  - `listPrice`: optional positive whole number. Display-only original price ("原價") — shown struck-through above the charged `amount` on checkout. **Never charged**; omit it when there is no reference price to show.
+  - `listPrice`: optional positive whole number; a fractional one returns a `400` with no `code`. Display-only original price ("原價") — shown struck-through above the charged `amount` on checkout. **Never charged**; omit it when there is no reference price to show.
   - `billingPeriod`: required, `monthly`, `yearly`, or `one-time` (`one-time` is a single-payment plan that does not auto-renew; `yearly` is billed once a year and **payout to the creator is released across 12 monthly installments** — refunds are blocked once the first installment has been released). **Locked after creation** — see the Update section below.
   - `pricingType`: optional, `fixed` (default) or `dynamic`. Dynamic pricing plans must use `one-time` billing period; the actual amount is set per checkout session. **Locked after creation** — see the Update section below.
   - `status`: optional, `active` or `inactive`
@@ -226,9 +226,9 @@ Use this when the human user wants the Agent to create or maintain the product b
 - **Editable fields** (send any subset):
   - `name`: optional
   - `description`: optional. Same rich-HTML acceptance and server-side sanitization as create (see `POST` above) — updating `description` re-sanitizes the new value through the same allowlist.
-  - `amount`: optional. Fixed pricing plans: same 60–100,000 TWD range as create, otherwise `400 PLAN_AMOUNT_OUT_OF_RANGE`. Dynamic pricing plans: leave it out — they store no price, and sending `amount: 0` on its own fails the same range check.
+  - `amount`: optional. Fixed pricing plans: same rule as create — a whole number between 60 and 100,000 TWD, with the same two errors. Dynamic pricing plans: leave it out — they store no price, and sending `amount: 0` on its own fails the same range check.
   - `currency`: optional
-  - `listPrice`: optional positive whole number. Same display-only "原價" semantics as create — struck-through reference price shown above `amount`; never charged.
+  - `listPrice`: optional positive whole number. Same rule and display-only "原價" semantics as create — struck-through reference price shown above `amount`; never charged.
   - `status`: optional, `active` or `inactive`
   - `merchantPlanId`: optional
   - `collectPhone`: optional boolean. Turns the checkout's mobile-number field on or off for this plan. Only affects sessions created afterwards — a checkout already in flight keeps the setting it was created with.
