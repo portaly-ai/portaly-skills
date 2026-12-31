@@ -55,10 +55,10 @@ Header `Idempotency-Key` (optional, 1–256 chars, strongly recommended). The bo
   returns the first email's id and sends nothing. Use one key per email you mean to send, never one
   per user; if the content changes, use a new key.
 - Scoped to the account and the sending domain (a batch key: the account).
-- Requests refused by a check (quota, suppression, limits, domain) are not remembered — a retry is
-  checked again. A send that answered `502` holds its key: retries answer `409` until delivery
-  events show the mail service accepted it, then `200` with the original id. If it was never
-  accepted, the key stays `409` for good.
+- Requests refused by a check (quota, suppression, limits, sending or recipient domain) are not
+  remembered — a retry is checked again. A send that answered `502` holds its key: retries answer
+  `409` until delivery events show the mail service accepted it, then `200` with the original id. If
+  it was never accepted, the key stays `409` for good.
 - List results do not include the key. Tag each email with it (`{ "name": "ref", "value": "<key>" }`)
   to find it again with `GET /emails?tag=ref:<key>`; build keys from letters, digits, `_` and `-` so
   they fit a tag value.
@@ -109,7 +109,8 @@ Responses:
   is sent. Suppressed recipients are dropped (`suppressed`, not charged) and the rest are sent; if
   every `to` is suppressed, nothing is sent. Recipients whose domain does not exist or does not
   accept email are dropped the same way (`failed`, not charged). When DNS gives no clear answer the
-  email is sent.
+  email is sent. To reach a dropped recipient at a corrected address, send a new email with a new
+  `Idempotency-Key` — the original key only returns the original id.
 
 | Status | `code` | What to do |
 |---|---|---|
@@ -149,8 +150,8 @@ Responses:
   fails a domain/sender/recipient check (that email's code, message prefixed `emails.3: `), or when the
   emails sent now (not scheduled ones) need more quota or sandbox allowance than is left
   (`429 SEND_QUOTA_EXCEEDED` / `SANDBOX_DAILY_LIMIT_REACHED`).
-- Suppressions, the bounce limit and quota are then checked per email as each one is sent; a blocked
-  email becomes `failed` without stopping the others.
+- Suppressions, recipient domains, the bounce limit and quota are then checked per email as each one
+  is sent; a blocked email becomes `failed` without stopping the others.
 
 ---
 
@@ -206,7 +207,7 @@ Email `status` — whether it was handed to the mail service:
 | `soft_bounced` | Still failing after retries (mailbox full, server down) |
 | `suppressed` | Skipped: the address is on Portaly's suppression list (hard bounce, or spam complaints to several Portaly senders). Not charged |
 | `complained` | Marked as spam. Portaly does not stop your later API email to this address — stop it yourself |
-| `failed` | Skipped: the address's domain does not exist or does not accept email (not charged); or rejected (content), or the email was blocked when it came due |
+| `failed` | Skipped: the address's domain does not exist or does not accept email (not charged); or rejected (content), or the whole email was not sent (its own `status` is `failed`), so this address may be fine |
 | `quota_exceeded` | A scheduled/batched email came due with no quota left |
 | `domain_limited` | A scheduled/batched email came due after the domain hit today's bounce limit |
 
@@ -335,7 +336,9 @@ From a verified custom domain (the sandbox only delivers to the account owner):
 | `bounce@simulator.amazonses.com` | `bounced` |
 | `complaint@simulator.amazonses.com` | `delivered`, then `complained` |
 
-They do not count toward the domain's bounce or complaint rate but do use quota.
+They do not count toward the domain's bounce or complaint rate but do use quota. Placeholder domains
+such as `example.com` do not accept email: sending to them answers
+`422 RECIPIENT_DOMAIN_UNDELIVERABLE`.
 
 ---
 

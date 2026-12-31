@@ -298,9 +298,10 @@ once the app sends more than a few dozen a minute.
   hard bounce, or spam complaints to several Portaly senders). Suppressed recipients do not use quota.
 - `failed` — nothing reached this recipient. The usual cause is an address whose domain does not exist
   or does not accept email (a typo such as `gmail.com.tw`): Portaly skips it, does not charge quota,
-  and still sends to the other recipients. Ask the user for the correct address. When the email's own
-  `status` is `failed`, it can also mean the mail service rejected the message, or a scheduled or
-  batched one could no longer be sent.
+  and still sends to the other recipients. Ask the user for the correct address and send them a new
+  email with a new `Idempotency-Key` — the original key only returns the original email. When the
+  email's own `status` is `failed`, the address may be fine: the mail service rejected the message,
+  none of the `to` addresses could receive it, or a scheduled or batched one could no longer be sent.
 - `soft_bounced` — a temporary failure (mailbox full, server down) after retries. No action unless it
   keeps happening for the same address.
 - `delivered` means the receiving server accepted it; whether it landed in spam is not visible.
@@ -326,7 +327,8 @@ for the day (`403 HARD_BOUNCE_LIMIT_REACHED`) and then suspended — acting on `
   Then poll `GET /api/email/emails/{id}` and confirm the user's code marks the address the way step 5
   says.
 - **Never test with made-up addresses at real providers** (`test123@gmail.com`, `asdf@example.org`):
-  real hard bounces count, and a few of them can suspend the creator's domain.
+  real hard bounces count, and a few of them can suspend the creator's domain. Placeholder domains
+  like `example.org` do not accept email, so those sends answer `422 RECIPIENT_DOMAIN_UNDELIVERABLE`.
 
 ## Guardrails
 
