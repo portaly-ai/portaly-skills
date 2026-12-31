@@ -201,6 +201,46 @@ function checkRefundContractDocumentation() {
   console.log("PASS refund contract documentation");
 }
 
+// Portaly rejects a price outside 60–100,000 TWD itself, identically in test and
+// live mode. Without the range in the docs, integrators read the error as a
+// payment provider's refusal. Checkout answers 422; writing a plan answers 400.
+// A missing, zero, negative, or fractional checkout amount is a 400 without a code,
+// so a buyer who types 0 never triggers the PLAN_AMOUNT_OUT_OF_RANGE branch.
+function checkAmountRangeDocumentation() {
+  const range = "a whole number between 60 and 100,000 TWD";
+  const checkoutError = "`422 PLAN_AMOUNT_OUT_OF_RANGE`";
+  const planError = "`400 PLAN_AMOUNT_OUT_OF_RANGE`";
+  const requiredTerms = {
+    "portaly-payment": [range, checkoutError, planError],
+    // Integration-scope keys cannot write plans, so only the checkout error applies.
+    "portaly-payment-integration": [range, checkoutError],
+  };
+
+  for (const [skillName, terms] of Object.entries(requiredTerms)) {
+    for (const relativePath of ["SKILL.md", "references/api-contract.md"]) {
+      const document = fs.readFileSync(skillPath(skillName, relativePath), "utf8");
+      for (const term of terms) {
+        assert.ok(
+          document.includes(term),
+          `${skillName}/${relativePath}: amount range is missing ${term}`
+        );
+      }
+    }
+    assert.match(
+      fs.readFileSync(skillPath(skillName, "references/api-contract.md"), "utf8"),
+      /^\| 422 \| `PLAN_AMOUNT_OUT_OF_RANGE` \|.*Dynamic.*Fixed.*Do not retry/m,
+      `${skillName}: error table must cover PLAN_AMOUNT_OUT_OF_RANGE for both pricing types`
+    );
+    assert.match(
+      fs.readFileSync(skillPath(skillName, "references/api-contract.md"), "utf8"),
+      /^\| 400 \| _\(none\)_ \|.*zero, negative, or not a whole number/m,
+      `${skillName}: error table must cover the code-less 400 for an invalid dynamic amount`
+    );
+  }
+
+  console.log("PASS amount range documentation");
+}
+
 // portaly-overview is where an agent decides which skill to install, and new
 // skills have landed without a route there, leaving agents steered to the
 // wrong one. Its guardrail also promises every `/api/...` path it names is real.
@@ -369,6 +409,7 @@ function main() {
   checkSkillVersionConsistency();
   checkFrontmatterParses();
   checkRefundContractDocumentation();
+  checkAmountRangeDocumentation();
   checkOverviewCoverage();
   checkFixtureSafety(runtime);
   for (const skillName of skillNames) {

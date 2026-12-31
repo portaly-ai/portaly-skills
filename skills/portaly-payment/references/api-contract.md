@@ -156,9 +156,9 @@ Use this when the human user wants the Agent to create or maintain the product b
 - Request fields:
   - `name`: required
   - `description`: optional. Accepts merchant-authored **rich HTML** (previously plain text only) — the server sanitizes it on write (`sanitize-html` allowlist); unsupported tags/attributes are stripped and plain text passes through unchanged. If the description references inline images, they must be hosted `https://` URLs (no embedded/base64 images).
-  - `amount`: required positive number for fixed pricing; omit or set to `0` for dynamic pricing
+  - `amount`: required for fixed pricing, a whole number between 60 and 100,000 TWD inclusive (same range in test and live mode). A price outside the range, or no `amount` at all, returns `400 PLAN_AMOUNT_OUT_OF_RANGE`; a fractional price inside the range returns a `400` with no `code`. Omit or set to `0` for dynamic pricing
   - `currency`: optional, defaults to `TWD`
-  - `listPrice`: optional positive number. Display-only original price ("原價") — shown struck-through above the charged `amount` on checkout. **Never charged**; omit it when there is no reference price to show.
+  - `listPrice`: optional positive whole number; a fractional one returns a `400` with no `code`. Display-only original price ("原價") — shown struck-through above the charged `amount` on checkout. **Never charged**; omit it when there is no reference price to show.
   - `billingPeriod`: required, `monthly`, `yearly`, or `one-time` (`one-time` is a single-payment plan that does not auto-renew; `yearly` is billed once a year and **payout to the creator is released across 12 monthly installments** — refunds are blocked once the first installment has been released). **Locked after creation** — see the Update section below.
   - `pricingType`: optional, `fixed` (default) or `dynamic`. Dynamic pricing plans must use `one-time` billing period; the actual amount is set per checkout session. **Locked after creation** — see the Update section below.
   - `status`: optional, `active` or `inactive`
@@ -226,9 +226,9 @@ Use this when the human user wants the Agent to create or maintain the product b
 - **Editable fields** (send any subset):
   - `name`: optional
   - `description`: optional. Same rich-HTML acceptance and server-side sanitization as create (see `POST` above) — updating `description` re-sanitizes the new value through the same allowlist.
-  - `amount`: optional positive number (must be non-negative for dynamic pricing plans)
+  - `amount`: optional. Fixed pricing plans: same rule as create — a whole number between 60 and 100,000 TWD, with the same two errors. Dynamic pricing plans: leave it out — they store no price, and sending `amount: 0` on its own fails the same range check.
   - `currency`: optional
-  - `listPrice`: optional positive number. Same display-only "原價" semantics as create — struck-through reference price shown above `amount`; never charged.
+  - `listPrice`: optional positive whole number. Same rule and display-only "原價" semantics as create — struck-through reference price shown above `amount`; never charged.
   - `status`: optional, `active` or `inactive`
   - `merchantPlanId`: optional
   - `collectPhone`: optional boolean. Turns the checkout's mobile-number field on or off for this plan. Only affects sessions created afterwards — a checkout already in flight keeps the setting it was created with.
@@ -428,7 +428,7 @@ Use this when the human user needs to send the buyer into Portaly hosted checkou
   - `Content-Type: application/json`
 - Request fields:
   - `planId`: Portaly plan id
-  - `amount`: optional positive number. **Required** for dynamic pricing plans; ignored for fixed pricing plans
+  - `amount`: **required** for dynamic pricing plans, a whole number between 60 and 100,000 TWD inclusive (same range in test and live mode, checked before any discount is applied). A whole number above zero but outside the range returns `422 PLAN_AMOUNT_OUT_OF_RANGE`; leaving `amount` out, or sending zero, a negative number, or a fraction, returns a `400` with no `code`. Fixed pricing plans charge the plan price and ignore `amount`, so leave it out there
   - `successRedirectUrl`: optional merchant success page
   - `cancelRedirectUrl`: optional. The way back to your site when the buyer cannot finish on Portaly's hosted pages: the session expired (30 minutes after creation), the plan is no longer available, or a live-mode payment failed. There is no cancel button. The expired screen only shows its button for an `http://` / `https://` URL; without one it tells the buyer to return to your site. The old session cannot be reused, so point this at a page that creates a new session (such as your pricing page), not a static "cancelled" page.
   - `callbackUrl`: optional merchant callback endpoint. Receives `creator_subscription.checkout.completed`, and — unless `subscriptionCallbackUrl` is set — the recurring renewal (`payment.succeeded` / `payment.failed`) and lifecycle (`active` / `cancel_requested` / `canceled`) callbacks too.
@@ -510,7 +510,7 @@ Request body (dynamic pricing plan):
   - the session inherits `mode` from the API key used to create it (`live` or `test`)
   - current implementation contract: `subscriptionId === checkoutSessionId === sessionId`
   - for recurring subscriptions, persist `sessionId` as the subscription identifier used by cancel or resume APIs
-  - for dynamic pricing plans, include `amount` in the request body; omitting it returns a 400 error
+  - for dynamic pricing plans, include `amount` in the request body; see `amount` above for the range and the errors
 
 Node.js example:
 
@@ -562,8 +562,9 @@ the buyer on a dead page.
 | 422 | `PLAN_INACTIVE` | The plan was archived / deactivated by the creator. | "This plan is no longer available." Do not retry. |
 | 404 | `PLAN_NOT_FOUND` | `planId` does not exist for this merchant. | Misconfiguration — log it; don't show the buyer a payment error. |
 | 422 | `YEARLY_TEMPORARILY_UNSUPPORTED` | Yearly billing period is temporarily disabled. | "Yearly billing is temporarily unavailable." Offer monthly if you have it. |
+| 422 | `PLAN_AMOUNT_OUT_OF_RANGE` | The price is outside 60–100,000 TWD. Dynamic pricing plan: the `amount` you sent. Fixed pricing plan: the price stored on the plan, so it has stopped taking new buyers (existing subscriptions keep renewing) and sending an `amount` changes nothing. | Dynamic: "Please enter an amount between NT$60 and NT$100,000." Create the session again with the corrected `amount`. Fixed: "This plan is not available right now." Ask the merchant to change the plan's price. Do not retry the same request. |
 | 400 | `INVALID_DISCOUNT_CODE` | Manual `discountCode` is invalid (see `reason`). | "That discount code can't be applied." Let them retry without it. |
-| 400 | _(none)_ | Dynamic-pricing plan called without a positive `amount`, or malformed body. | Misconfiguration — log it; fix the request. |
+| 400 | _(none)_ | Dynamic-pricing plan called without an `amount`, or with one that is zero, negative, or not a whole number; or malformed body. | Misconfiguration — log it; fix the request. |
 | 401 | _(none)_ | Missing/invalid bearer token. | Never surface — this is a server-side key problem. |
 | 403 | _(none)_ | API key not authorized for this plan's profile, or missing callback secret. | Never surface — server-side key problem. |
 | 403 | `MERCHANT_INACTIVE` | The plan belongs to a Payment product the creator has closed. | Never surface the code — tell the merchant the product is closed; they create a key under an open one and replace the value in `.env` themselves. Don't retry. |
